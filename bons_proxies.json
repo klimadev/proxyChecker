@@ -1,0 +1,1858 @@
+[
+  {
+    "proxy": "socks5://192.241.156.17:1080",
+    "ping": 1993,
+    "mbps": 3.87,
+    "isp": "DigitalOcean, LLC",
+    "country": "United States",
+    "isCloud": true
+  },
+  {
+    "proxy": "socks5://104.248.203.234:1080",
+    "ping": 2559,
+    "mbps": 2.93,
+    "isp": "DigitalOcean, LLC",
+    "country": "Netherlands",
+    "isCloud": true
+  },
+  {
+    "proxy": "socks5://104.248.197.67:1080",
+    "ping": 2338,
+    "mbps": 2.77,
+    "isp": "DigitalOcean, LLC",
+    "country": "Netherlands",
+    "isCloud": true
+  },
+  {
+    "proxy": "socks5://129.153.203.132:1080",
+    "ping": 2345,
+    "mbps": 2.58,
+    "isp": "Oracle Corporation",
+    "country": "United States",
+    "isCloud": true
+  },
+  {
+    "proxy": "socks5://159.223.53.194:1080",
+    "ping": 2926,
+    "mbps": 2.04,
+    "isp": "DigitalOcean, LLC",
+    "country": "Singapore",
+    "isCloud": true
+  },
+  {
+    "proxy": "http://18.229.170.122:3128",
+    "ping": 353,
+    "mbps": 0.85,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://186.137.21.165:6881",
+    "ping": 1195,
+    "mbps": 0,
+    "isp": "Telecom Argentina S.A",
+    "country": "Argentina",
+    "isCloud": false
+  },
+  {
+    "proxy": "http://89.208.85.78:443",
+    "ping": 1195,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://146.71.76.186:1088",
+    "ping": 1470,
+    "mbps": 0,
+    "isp": "Kamatera, Inc.",
+    "country": "United States",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://104.219.236.127:1080",
+    "ping": 1550,
+    "mbps": 0,
+    "isp": "DataWagon LLC",
+    "country": "United States",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://38.102.84.147:1080",
+    "ping": 1562,
+    "mbps": 0,
+    "isp": "Rica Web Services",
+    "country": "Canada",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://51.15.20.32:1088",
+    "ping": 1580,
+    "mbps": 0,
+    "isp": "Online SAS NL",
+    "country": "Netherlands",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://177.10.66.14:1080",
+    "ping": 1688,
+    "mbps": 0,
+    "isp": "SILVEIRA & ZIQUINATTI LTDA",
+    "country": "Brazil",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://199.58.185.9:4145",
+    "ping": 1758,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://192.111.139.162:4145",
+    "ping": 1763,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://199.116.112.6:4145",
+    "ping": 1786,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://181.129.74.58:30431",
+    "ping": 1797,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://198.8.94.170:4145",
+    "ping": 1802,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://192.111.135.17:18302",
+    "ping": 1805,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://199.229.254.129:4145",
+    "ping": 1819,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://152.53.161.111:58367",
+    "ping": 1827,
+    "mbps": 0,
+    "isp": "netcup GmbH",
+    "country": "Germany",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://192.111.130.2:4145",
+    "ping": 1832,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://74.119.147.209:4145",
+    "ping": 1833,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://192.252.208.67:14287",
+    "ping": 1855,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://198.8.94.174:39078",
+    "ping": 1857,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://192.111.137.34:18765",
+    "ping": 1882,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://184.170.249.65:4145",
+    "ping": 1902,
+    "mbps": 0,
+    "isp": "Performive LLC",
+    "country": "United States",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://192.111.129.145:16894",
+    "ping": 1909,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://192.252.216.81:4145",
+    "ping": 1915,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://192.252.208.70:14282",
+    "ping": 1915,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://209.209.59.139:50161",
+    "ping": 1923,
+    "mbps": 0,
+    "isp": "Misaka Network, Inc.",
+    "country": "United States",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://185.194.217.97:1080",
+    "ping": 1927,
+    "mbps": 0,
+    "isp": "Contabo GmbH",
+    "country": "France",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://192.111.137.37:18762",
+    "ping": 1928,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://74.119.144.60:4145",
+    "ping": 1944,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://192.111.139.165:4145",
+    "ping": 1946,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://192.111.130.5:17002",
+    "ping": 1952,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://192.111.139.162:4145",
+    "ping": 1966,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://184.170.248.5:4145",
+    "ping": 1971,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://184.170.245.148:4145",
+    "ping": 1974,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://88.210.11.250:1080",
+    "ping": 1978,
+    "mbps": 0,
+    "isp": "Servers Tech Fzco",
+    "country": "The Netherlands",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://192.111.137.34:18765",
+    "ping": 1984,
+    "mbps": 0,
+    "isp": "Total Server Solutions L.L.C.",
+    "country": "United States",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://192.252.209.155:14455",
+    "ping": 1991,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://192.111.137.35:4145",
+    "ping": 1992,
+    "mbps": 0,
+    "isp": "Total Server Solutions L.L.C.",
+    "country": "United States",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://199.58.184.97:4145",
+    "ping": 1999,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://5.58.47.25:3629",
+    "ping": 2006,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://193.233.254.61:1080",
+    "ping": 2008,
+    "mbps": 0,
+    "isp": "WAIcore Ltd",
+    "country": "Germany",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://5.255.117.250:1080",
+    "ping": 2019,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://70.166.167.55:57745",
+    "ping": 2021,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://213.21.233.242:1080",
+    "ping": 2022,
+    "mbps": 0,
+    "isp": "Aeza International LTD",
+    "country": "Sweden",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://192.252.214.20:15864",
+    "ping": 2022,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://198.177.254.131:4145",
+    "ping": 2027,
+    "mbps": 0,
+    "isp": "NET2ATLANTA.COM LLC",
+    "country": "United States",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://192.252.209.158:4145",
+    "ping": 2031,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://184.181.217.206:4145",
+    "ping": 2032,
+    "mbps": 0,
+    "isp": "Cox Communications Inc.",
+    "country": "United States",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://74.119.147.209:4145",
+    "ping": 2035,
+    "mbps": 0,
+    "isp": "Total Server Solutions L.L.C.",
+    "country": "United States",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://192.111.135.17:18302",
+    "ping": 2036,
+    "mbps": 0,
+    "isp": "Total Server Solutions L.L.C.",
+    "country": "United States",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://193.233.254.38:1080",
+    "ping": 2037,
+    "mbps": 0,
+    "isp": "WAIcore Ltd",
+    "country": "Germany",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://192.111.139.163:19404",
+    "ping": 2045,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://199.58.185.9:4145",
+    "ping": 2045,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://193.233.254.57:1080",
+    "ping": 2057,
+    "mbps": 0,
+    "isp": "WAIcore Ltd",
+    "country": "Germany",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://192.252.215.5:16137",
+    "ping": 2062,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://192.111.129.145:16894",
+    "ping": 2063,
+    "mbps": 0,
+    "isp": "Performive LLC",
+    "country": "United States",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://198.8.94.174:39078",
+    "ping": 2063,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://74.119.144.60:4145",
+    "ping": 2074,
+    "mbps": 0,
+    "isp": "Total Server Solutions L.L.C.",
+    "country": "United States",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://98.190.239.3:4145",
+    "ping": 2078,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://104.200.135.46:4145",
+    "ping": 2080,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://70.166.167.55:57745",
+    "ping": 2086,
+    "mbps": 0,
+    "isp": "Cox Communications Inc.",
+    "country": "United States",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://184.178.172.13:15311",
+    "ping": 2088,
+    "mbps": 0,
+    "isp": "Cox Communications Inc.",
+    "country": "United States",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://184.170.245.148:4145",
+    "ping": 2092,
+    "mbps": 0,
+    "isp": "Performive LLC",
+    "country": "United States",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://184.170.248.5:4145",
+    "ping": 2109,
+    "mbps": 0,
+    "isp": "Performive LLC",
+    "country": "United States",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://184.181.217.213:4145",
+    "ping": 2112,
+    "mbps": 0,
+    "isp": "Cox Communications Inc.",
+    "country": "United States",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://193.233.254.63:1080",
+    "ping": 2116,
+    "mbps": 0,
+    "isp": "WAIcore Ltd",
+    "country": "Germany",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://70.166.167.38:57728",
+    "ping": 2118,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://98.170.57.241:4145",
+    "ping": 2125,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://174.77.111.197:4145",
+    "ping": 2128,
+    "mbps": 0,
+    "isp": "Cox Communications Inc.",
+    "country": "United States",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://192.111.137.35:4145",
+    "ping": 2130,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://174.77.111.196:4145",
+    "ping": 2131,
+    "mbps": 0,
+    "isp": "Cox Communications Inc.",
+    "country": "United States",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://192.111.137.37:18762",
+    "ping": 2131,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://192.111.139.163:19404",
+    "ping": 2143,
+    "mbps": 0,
+    "isp": "Performive LLC",
+    "country": "United States",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://192.252.211.197:14921",
+    "ping": 2158,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://192.252.216.81:4145",
+    "ping": 2159,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://192.252.211.197:14921",
+    "ping": 2160,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://192.252.208.70:14282",
+    "ping": 2160,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://192.111.139.165:4145",
+    "ping": 2160,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://193.233.254.82:1080",
+    "ping": 2161,
+    "mbps": 0,
+    "isp": "WAIcore Ltd",
+    "country": "Germany",
+    "isCloud": false
+  },
+  {
+    "proxy": "http://205.209.118.30:3138",
+    "ping": 2162,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://98.182.147.97:4145",
+    "ping": 2162,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://192.111.130.2:4145",
+    "ping": 2162,
+    "mbps": 0,
+    "isp": "Performive LLC",
+    "country": "United States",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://192.252.215.5:16137",
+    "ping": 2165,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://192.111.130.5:17002",
+    "ping": 2167,
+    "mbps": 0,
+    "isp": "Performive LLC",
+    "country": "United States",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://199.58.184.97:4145",
+    "ping": 2171,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://198.8.94.170:4145",
+    "ping": 2172,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://98.170.57.231:4145",
+    "ping": 2178,
+    "mbps": 0,
+    "isp": "Cox Communications Inc.",
+    "country": "United States",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://192.252.209.155:14455",
+    "ping": 2186,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://184.181.217.210:4145",
+    "ping": 2191,
+    "mbps": 0,
+    "isp": "Cox Communications Inc.",
+    "country": "United States",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://199.229.254.129:4145",
+    "ping": 2196,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://68.71.245.206:4145",
+    "ping": 2197,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://192.111.138.29:4145",
+    "ping": 2209,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://192.111.135.18:18301",
+    "ping": 2211,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://193.242.106.191:1080",
+    "ping": 2216,
+    "mbps": 0,
+    "isp": "RETN Limited",
+    "country": "Latvia",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://192.252.208.67:14287",
+    "ping": 2217,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://72.37.217.3:4145",
+    "ping": 2246,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://174.77.111.197:4145",
+    "ping": 2246,
+    "mbps": 0,
+    "isp": "Cox Communications Inc.",
+    "country": "United States",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://154.64.235.206:58367",
+    "ping": 2251,
+    "mbps": 0,
+    "isp": "Cogent Communications",
+    "country": "United States",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://199.102.106.94:4145",
+    "ping": 2253,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://174.64.199.82:4145",
+    "ping": 2262,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://184.178.172.14:4145",
+    "ping": 2272,
+    "mbps": 0,
+    "isp": "Cox Communications Inc.",
+    "country": "United States",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://68.71.247.130:4145",
+    "ping": 2274,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://142.54.237.34:4145",
+    "ping": 2285,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://184.178.172.25:15291",
+    "ping": 2287,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://72.195.34.58:4145",
+    "ping": 2294,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://38.55.133.127:58367",
+    "ping": 2302,
+    "mbps": 0,
+    "isp": "Cogent Communications",
+    "country": "United States",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://198.8.84.3:4145",
+    "ping": 2314,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://192.111.134.10:4145",
+    "ping": 2332,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://184.178.172.26:4145",
+    "ping": 2350,
+    "mbps": 0,
+    "isp": "Cox Communications Inc.",
+    "country": "United States",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://184.182.240.211:4145",
+    "ping": 2353,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://184.178.172.25:15291",
+    "ping": 2360,
+    "mbps": 0,
+    "isp": "Cox Communications Inc.",
+    "country": "United States",
+    "isCloud": false
+  },
+  {
+    "proxy": "http://150.107.140.238:3128",
+    "ping": 2370,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://184.178.172.5:15303",
+    "ping": 2379,
+    "mbps": 0,
+    "isp": "Cox Communications Inc.",
+    "country": "United States",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://184.181.217.201:4145",
+    "ping": 2386,
+    "mbps": 0,
+    "isp": "Cox Communications Inc.",
+    "country": "United States",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://142.54.237.38:4145",
+    "ping": 2387,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://70.166.167.38:57728",
+    "ping": 2396,
+    "mbps": 0,
+    "isp": "Cox Communications Inc.",
+    "country": "United States",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://104.200.135.46:4145",
+    "ping": 2396,
+    "mbps": 0,
+    "isp": "Performive LLC",
+    "country": "United States",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://72.195.114.169:4145",
+    "ping": 2401,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://154.64.232.9:58367",
+    "ping": 2404,
+    "mbps": 0,
+    "isp": "NetLab Global",
+    "country": "United States",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://67.201.59.70:4145",
+    "ping": 2406,
+    "mbps": 0,
+    "isp": "PacketExchange",
+    "country": "United States",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://68.71.247.130:4145",
+    "ping": 2417,
+    "mbps": 0,
+    "isp": "Total Server Solutions L.L.C.",
+    "country": "United States",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://104.200.152.30:4145",
+    "ping": 2418,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://67.201.33.10:25283",
+    "ping": 2426,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://206.220.175.2:4145",
+    "ping": 2438,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://184.178.172.26:4145",
+    "ping": 2444,
+    "mbps": 0,
+    "isp": "Cox Communications Inc.",
+    "country": "United States",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://68.71.249.153:48606",
+    "ping": 2446,
+    "mbps": 0,
+    "isp": "Performive LLC",
+    "country": "United States",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://194.135.17.31:1080",
+    "ping": 2448,
+    "mbps": 0,
+    "isp": "Kraud LLC",
+    "country": "Russia",
+    "isCloud": false
+  },
+  {
+    "proxy": "http://132.145.93.138:1080",
+    "ping": 2461,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://5.252.177.254:1080",
+    "ping": 2463,
+    "mbps": 0,
+    "isp": "MivoCloud SRL",
+    "country": "United States",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://72.195.114.184:4145",
+    "ping": 2464,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://142.54.236.97:4145",
+    "ping": 2468,
+    "mbps": 0,
+    "isp": "Performive LLC",
+    "country": "United States",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://98.170.57.249:4145",
+    "ping": 2470,
+    "mbps": 0,
+    "isp": "Cox Communications Inc.",
+    "country": "United States",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://184.178.172.17:4145",
+    "ping": 2474,
+    "mbps": 0,
+    "isp": "Cox Communications Inc.",
+    "country": "United States",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://68.71.249.153:48606",
+    "ping": 2478,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://184.181.178.33:4145",
+    "ping": 2485,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://24.249.199.4:4145",
+    "ping": 2490,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://184.181.217.220:4145",
+    "ping": 2500,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "http://128.199.202.122:8080",
+    "ping": 2500,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://184.178.172.3:4145",
+    "ping": 2502,
+    "mbps": 0,
+    "isp": "Cox Communications Inc.",
+    "country": "United States",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://184.178.172.11:4145",
+    "ping": 2506,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://98.191.0.47:4145",
+    "ping": 2506,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://184.181.217.210:4145",
+    "ping": 2510,
+    "mbps": 0,
+    "isp": "Cox Communications Inc.",
+    "country": "United States",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://194.163.182.6:1080",
+    "ping": 2522,
+    "mbps": 0,
+    "isp": "Contabo GmbH",
+    "country": "France",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://98.175.31.195:4145",
+    "ping": 2526,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://142.54.226.214:4145",
+    "ping": 2529,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://192.111.134.10:4145",
+    "ping": 2530,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://142.54.235.9:4145",
+    "ping": 2530,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://72.37.216.68:4145",
+    "ping": 2544,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://192.252.220.92:17328",
+    "ping": 2554,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://184.178.172.18:15280",
+    "ping": 2557,
+    "mbps": 0,
+    "isp": "Cox Communications Inc.",
+    "country": "United States",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://184.178.172.13:15311",
+    "ping": 2557,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://24.249.199.12:4145",
+    "ping": 2564,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://98.170.57.249:4145",
+    "ping": 2564,
+    "mbps": 0,
+    "isp": "Cox Communications Inc.",
+    "country": "United States",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://98.178.72.21:10919",
+    "ping": 2578,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://199.102.106.94:4145",
+    "ping": 2580,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://72.195.34.60:27391",
+    "ping": 2581,
+    "mbps": 0,
+    "isp": "Cox Communications Inc.",
+    "country": "United States",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://184.181.217.220:4145",
+    "ping": 2584,
+    "mbps": 0,
+    "isp": "Cox Communications Inc.",
+    "country": "United States",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://184.178.172.23:4145",
+    "ping": 2586,
+    "mbps": 0,
+    "isp": "Cox Communications Inc.",
+    "country": "United States",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://192.111.135.18:18301",
+    "ping": 2589,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://107.152.98.5:4145",
+    "ping": 2599,
+    "mbps": 0,
+    "isp": "Performive LLC",
+    "country": "United States",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://184.178.172.3:4145",
+    "ping": 2618,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://174.77.111.198:49547",
+    "ping": 2621,
+    "mbps": 0,
+    "isp": "Cox Communications Inc.",
+    "country": "United States",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://184.178.172.28:15294",
+    "ping": 2625,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://184.178.172.14:4145",
+    "ping": 2626,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://98.181.137.83:4145",
+    "ping": 2626,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://184.178.172.28:15294",
+    "ping": 2629,
+    "mbps": 0,
+    "isp": "Cox Communications Inc.",
+    "country": "United States",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://68.1.210.189:4145",
+    "ping": 2634,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://98.182.147.97:4145",
+    "ping": 2639,
+    "mbps": 0,
+    "isp": "Cox Communications Inc.",
+    "country": "United States",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://142.54.239.1:4145",
+    "ping": 2640,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://142.54.229.249:4145",
+    "ping": 2644,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://142.54.232.6:4145",
+    "ping": 2648,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://72.206.74.126:4145",
+    "ping": 2649,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://199.102.107.145:4145",
+    "ping": 2658,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://68.71.254.6:4145",
+    "ping": 2672,
+    "mbps": 0,
+    "isp": "Total Server Solutions L.L.C.",
+    "country": "United States",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://72.195.34.42:4145",
+    "ping": 2673,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://174.77.111.198:49547",
+    "ping": 2678,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://98.178.72.30:4145",
+    "ping": 2683,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://142.54.229.249:4145",
+    "ping": 2684,
+    "mbps": 0,
+    "isp": "Performive LLC",
+    "country": "United States",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://72.223.188.92:4145",
+    "ping": 2687,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://184.178.172.23:4145",
+    "ping": 2690,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://98.191.0.37:4145",
+    "ping": 2693,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://72.37.216.68:4145",
+    "ping": 2695,
+    "mbps": 0,
+    "isp": "Performive LLC",
+    "country": "United States",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://208.65.90.21:4145",
+    "ping": 2703,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://174.64.199.82:4145",
+    "ping": 2704,
+    "mbps": 0,
+    "isp": "Cox Communications Inc.",
+    "country": "United States",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://174.77.111.196:4145",
+    "ping": 2718,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://192.252.220.89:4145",
+    "ping": 2731,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://198.177.254.157:4145",
+    "ping": 2734,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "http://211.230.49.122:3128",
+    "ping": 2738,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://68.1.210.163:4145",
+    "ping": 2749,
+    "mbps": 0,
+    "isp": "Cox Communications Inc.",
+    "country": "United States",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://198.8.84.3:4145",
+    "ping": 2753,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "http://72.56.59.23:61937",
+    "ping": 2756,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://98.181.137.80:4145",
+    "ping": 2768,
+    "mbps": 0,
+    "isp": "Cox Communications Inc.",
+    "country": "United States",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://68.1.210.189:4145",
+    "ping": 2793,
+    "mbps": 0,
+    "isp": "Cox Communications Inc.",
+    "country": "United States",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://68.71.241.33:4145",
+    "ping": 2807,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://192.252.210.233:4145",
+    "ping": 2809,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://174.64.199.79:4145",
+    "ping": 2813,
+    "mbps": 0,
+    "isp": "Cox Communications Inc.",
+    "country": "United States",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://192.252.214.17:4145",
+    "ping": 2822,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://192.252.211.193:4145",
+    "ping": 2827,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://192.111.129.150:4145",
+    "ping": 2833,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://199.102.105.242:4145",
+    "ping": 2843,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "http://116.80.64.44:7777",
+    "ping": 2855,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://68.71.251.134:4145",
+    "ping": 2855,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://98.188.47.132:4145",
+    "ping": 2861,
+    "mbps": 0,
+    "isp": "Cox Communications Inc.",
+    "country": "United States",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://192.111.138.29:4145",
+    "ping": 2867,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://184.178.172.17:4145",
+    "ping": 2867,
+    "mbps": 0,
+    "isp": "Cox Communications Inc.",
+    "country": "United States",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://68.1.210.163:4145",
+    "ping": 2868,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://107.152.98.5:4145",
+    "ping": 2869,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://199.102.104.70:4145",
+    "ping": 2872,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "http://162.240.154.26:3128",
+    "ping": 2885,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://72.37.217.3:4145",
+    "ping": 2894,
+    "mbps": 0,
+    "isp": "PacketExchange",
+    "country": "United States",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://184.170.249.65:4145",
+    "ping": 2913,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://192.252.216.86:4145",
+    "ping": 2916,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://192.252.214.20:15864",
+    "ping": 2916,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://98.182.171.161:4145",
+    "ping": 2918,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://107.181.161.81:4145",
+    "ping": 2919,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://199.187.210.54:4145",
+    "ping": 2935,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://184.170.251.30:11288",
+    "ping": 2943,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://68.71.243.14:4145",
+    "ping": 2945,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://72.195.34.58:4145",
+    "ping": 2949,
+    "mbps": 0,
+    "isp": "Cox Communications Inc.",
+    "country": "United States",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://68.71.254.6:4145",
+    "ping": 2951,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://142.54.232.6:4145",
+    "ping": 2968,
+    "mbps": 0,
+    "isp": "Performive LLC",
+    "country": "United States",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://104.200.152.30:4145",
+    "ping": 2971,
+    "mbps": 0,
+    "isp": "Performive LLC",
+    "country": "United States",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks5://184.181.217.194:4145",
+    "ping": 2983,
+    "mbps": 0,
+    "isp": "Cox Communications Inc.",
+    "country": "United States",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://72.223.188.67:4145",
+    "ping": 2985,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://98.181.137.80:4145",
+    "ping": 2999,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "socks4://72.207.33.64:4145",
+    "ping": 3048,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  },
+  {
+    "proxy": "http://14.56.177.98:3128",
+    "ping": 3483,
+    "mbps": 0,
+    "isp": "Desconhecido",
+    "country": "Unknown",
+    "isCloud": false
+  }
+]

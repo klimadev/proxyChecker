@@ -1,0 +1,26 @@
+{
+  "name": "proxy-checker",
+  "version": "1.0.0",
+  "description": "Proxy checker with speed and latency tests",
+  "main": "dist/check_proxy.js",
+  "type": "module",
+  "scripts": {
+    "build": "tsc",
+    "check_proxy": "ts-node-esm check_proxy.ts",
+    "check_proxy_residencial": "ts-node-esm check_proxy_residencial.ts"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.0.0"
+  },
+  "dependencies": {
+    "https-proxy-agent": "^7.0.0",
+    "node-fetch": "^3.3.2",
+    "p-limit": "^5.0.0",
+    "socks-proxy-agent": "^8.0.0"
+  }
+}
