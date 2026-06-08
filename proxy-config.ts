@@ -7,6 +7,21 @@ export const PROXY_SOURCE_URLS = [
 
 export const SPEED_TEST_SAMPLE_SIZES = [250_000, 1_000_000] as const;
 
+export const CLOUD_PROVIDERS: readonly string[] = [
+  'DigitalOcean', 'Amazon', 'Google', 'Microsoft', 'Hetzner',
+  'OVH', 'Oracle', 'Linode', 'Alibaba', 'Vultr', 'Choopa',
+];
+
+/** Shared defaults for scanner operations (target, timeouts, concurrency). */
+export const SCANNER_DEFAULTS = {
+  targetUrl: 'https://www.google.com',
+  concurrency: 50,
+  pingTimeoutMs: 3000,
+  speedTestTimeoutMs: 10_000,
+  latencyAttempts: 3,
+  sourceFetchTimeoutMs: 30_000,
+} as const;
+
 export function buildSpeedTestUrl(bytes: number): string {
   return `https://speed.cloudflare.com/__down?bytes=${bytes}`;
 }

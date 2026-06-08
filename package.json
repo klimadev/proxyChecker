@@ -5,22 +5,22 @@
   "main": "dist/check_proxy.js",
   "type": "module",
   "scripts": {
-    "build": "tsc",
-    "test": "node --loader ts-node/esm --test ./proxy-utils.test.ts",
-    "check_proxy": "npm run build && node ./dist/check_proxy.js",
-    "check_proxy_residencial": "npm run build && node ./dist/check_proxy_residencial.js"
+    "build": "tsup check_proxy.ts check_proxy_residencial.ts --clean --format esm --target node22",
+    "test": "tsx --test proxy-utils.test.ts",
+    "check_proxy": "pnpm build && node ./dist/check_proxy.js",
+    "check_proxy_residencial": "pnpm build && node ./dist/check_proxy_residencial.js"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "devDependencies": {
-    "@types/node": "^20.0.0",
-    "ts-node": "^10.9.2",
-    "typescript": "^5.0.0"
+    "@types/node": "^22.19.20",
+    "tsup": "^8.5.1",
+    "tsx": "^4.22.4",
+    "typescript": "^5.9.3"
   },
   "dependencies": {
     "https-proxy-agent": "^7.0.0",
-    "node-fetch": "^3.3.2",
     "p-limit": "^5.0.0",
     "socks-proxy-agent": "^8.0.0"
   }

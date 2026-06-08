@@ -1,4 +1,3 @@
-import fetch from 'node-fetch';
 import type { Agent } from 'node:http';
 import { buildSpeedTestUrl, SPEED_TEST_SAMPLE_SIZES } from './proxy-config.js';
 import {
