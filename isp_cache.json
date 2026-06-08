@@ -1,0 +1,16 @@
+{
+  "104.248.197.67": {
+    "status": "success",
+    "country": "Netherlands",
+    "city": "Amsterdam",
+    "isp": "DigitalOcean, LLC",
+    "org": "DigitalOcean, LLC"
+  },
+  "179.96.28.58": {
+    "status": "success",
+    "country": "Brazil",
+    "city": "Goiânia",
+    "isp": "Samm Tecnologia E Telecomunicacoes S.A",
+    "org": "Samm Tecnologia E Telecomunicacoes S.A"
+  }
+}

@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import { mergeProxyResults, type ProxyResult, type ScoredProxyResult } from './proxy-results.js';
 
-async function readProxyResults(filePath: string): Promise<ProxyResult[]> {
+export async function readProxyResults(filePath: string): Promise<ProxyResult[]> {
   try {
     const raw = await fs.readFile(filePath, 'utf8');
     const parsed = JSON.parse(raw);

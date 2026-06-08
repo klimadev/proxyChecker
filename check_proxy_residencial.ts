@@ -1,7 +1,7 @@
 import pLimit from 'p-limit';
 import { SCANNER_DEFAULTS } from './proxy-config.js';
-import { testProxy, fetchProxySources } from './proxy-scanner.js';
-import { persistProxyResults } from './proxy-storage.js';
+import { testProxy, fetchProxySources, loadISPCache, saveISPCache, sortProxiesByHistory } from './proxy-scanner.js';
+import { persistProxyResults, readProxyResults } from './proxy-storage.js';
 import { scoreProxyResult, type ProxyResult } from './proxy-results.js';
 
 // ── Config ──
@@ -15,11 +15,25 @@ const IS_TEST_MODE = args.includes('--test');
 async function main() {
   console.log(IS_TEST_MODE ? '🧪 MODO DE TESTE ÚNICO' : '🌍 MODO SCAN GLOBAL PARA PROXIES RESIDENCIAIS');
 
+  // ── Load ISP cache from disk (enables history-based prioritisation) ──
+  await loadISPCache();
+
   const proxiesToTest: string[] = IS_TEST_MODE
     ? [TEST_TARGET_PROXY]
     : await loadProxies();
 
   if (!proxiesToTest.length && !IS_TEST_MODE) return;
+
+  // ── Prioritise: test historically good ISPs first ──
+  let orderedProxies = proxiesToTest;
+  if (!IS_TEST_MODE) {
+    try {
+      const history = await readProxyResults(OUTPUT_FILE);
+      orderedProxies = sortProxiesByHistory(proxiesToTest, history);
+    } catch {
+      // No history yet → keep original order.
+    }
+  }
 
   const limit = pLimit(IS_TEST_MODE ? 1 : SCANNER_DEFAULTS.concurrency);
   const results: ProxyResult[] = [];
@@ -67,6 +81,7 @@ async function main() {
         ? '\n⚠️  Modo de teste concluído sem proxy válido; o alvo de teste pode estar indisponível.'
         : `\n✅ Modo de teste concluído com ${results.length} resultado(s).`,
     );
+    await saveISPCache();
     return;
   }
 
@@ -80,6 +95,9 @@ async function main() {
 
     console.log(`\n💾 Lista salva em '${OUTPUT_FILE}' com ${saved.length} proxies residenciais.`);
   }
+
+  // ── Persist ISP cache for next run ──
+  await saveISPCache();
 }
 
 /** Fetch proxy lists from CDN sources with error handling. */

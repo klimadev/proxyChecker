@@ -12,6 +12,9 @@ export const CLOUD_PROVIDERS: readonly string[] = [
   'OVH', 'Oracle', 'Linode', 'Alibaba', 'Vultr', 'Choopa',
 ];
 
+/** File path for the persistent ISP lookup cache (IP → IspInfo). */
+export const ISP_CACHE_FILE = 'isp_cache.json';
+
 /** Shared defaults for scanner operations (target, timeouts, concurrency). */
 export const SCANNER_DEFAULTS = {
   targetUrl: 'https://www.google.com',

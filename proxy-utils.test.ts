@@ -32,6 +32,7 @@ import {
   rankProxyResults,
 } from './proxy-results.js';
 import { persistProxyResults } from './proxy-storage.js';
+import { classifyCloud, type IspInfo } from './proxy-scanner.js';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -94,4 +95,36 @@ test('persistProxyResults merges and writes atomically', async () => {
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
+});
+
+test('classifyCloud detects cloud by well-known provider name', () => {
+  const fixture: IspInfo = {
+    status: 'success', country: 'US', city: '',
+    isp: 'DigitalOcean, LLC', org: 'DigitalOcean, LLC',
+  };
+  assert.equal(classifyCloud(fixture), true);
+});
+
+test('classifyCloud does NOT flag ISP with cloud-like substring in the name', () => {
+  const fixture: IspInfo = {
+    status: 'success', country: 'BR', city: '',
+    isp: 'Amazonas Telecom', org: 'Amazonas Telecom',
+  };
+  assert.equal(classifyCloud(fixture), false);
+});
+
+test('classifyCloud detects cloud via ISP/ORG mismatch and datacenter hints', () => {
+  const fixture: IspInfo = {
+    status: 'success', country: 'US', city: '',
+    isp: 'Some Local ISP', org: 'Google Cloud Platform',
+  };
+  assert.equal(classifyCloud(fixture), true);
+});
+
+test('classifyCloud returns false for matching ISP/ORG (residential pattern)', () => {
+  const fixture: IspInfo = {
+    status: 'success', country: 'BR', city: '',
+    isp: 'Claro', org: 'Claro',
+  };
+  assert.equal(classifyCloud(fixture), false);
 });
