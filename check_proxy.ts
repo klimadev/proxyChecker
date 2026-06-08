@@ -57,7 +57,7 @@ async function main() {
           console.log(`   ISP:     ${scored.isp} (${scored.country})`);
           console.log(`   Proxy:   ${scored.proxy}\n`);
         } else if (scored.isCloud || scored.mbps > 5) {
-          console.log(`[${scored.ping}ms|score:${scored.score}] ${icon} ${scored.isp} ${speedLabel}`);
+          console.log(`[${scored.ping}ms|score:${scored.score}] ${icon} ${scored.proxy} | ${scored.isp} ${speedLabel}`);
         }
       }
     }),

@@ -50,29 +50,89 @@ export function getAgent(proxyUrl: string): Agent | null {
   return null;
 }
 
-// ── Rate-limited ISP Lookup ────────────────────────────────────────────────────
+// ── ISP Lookup (cached, proxy-routed, rate-limited fallback) ────────────────────
 
-/** Enforces ~40 requests/minute (ip-api.com free tier: 45/min). */
+/** In-memory cache: ip → IspInfo. Avoids redundant lookups and saves rate-limit quota. */
+const ispCache = new Map<string, IspInfo>();
+
+/** Delay between direct fallback requests (ip-api.com free tier: 45/min). */
 const ISP_RATE_LIMIT_MS = 1_500;
+/** Per-request timeout for the direct fallback. */
 const ISP_TIMEOUT_MS = 5_000;
+/** Per-request timeout for the proxy-routed lookup. */
+const ISP_VIA_PROXY_TIMEOUT_MS = 5_000;
+
+/** Serial queue for the direct fallback (only one IP origin → rate limit applies). */
 const ispQueue = pLimit(1);
 
 /**
  * Resolve ISP / geo information for a proxy IP.
  *
- * Rate-limited to ~40 req/min and guarded by a 5 s timeout.
- * Use `skipRateLimit = true` for single-proxy test mode.
+ * Strategy (in order):
+ *  1. In-memory cache → instant if we've looked up this IP before.
+ *  2. Via the proxy itself (reuses `agent`) → each proxy has its own IP origin,
+ *     so no rate limit applies. Fast and scalable.
+ *  3. Direct fallback (rate-limited to ~40 req/min) → used only when the proxy
+ *     couldn't route the request.
+ *
+ * @param ip     – The proxy IP to look up.
+ * @param agent  – Optional proxy agent. When provided, the lookup is attempted
+ *                 through the proxy first (bypasses per-IP rate limits).
+ * @param skipRateLimit – If `true`, the direct fallback skips the 1.5 s delay.
  */
-export async function checkISP(ip: string, skipRateLimit = false): Promise<IspInfo> {
+export async function checkISP(ip: string, agent?: Agent, skipRateLimit = false): Promise<IspInfo> {
+  // ── Cache hit ──
+  const cached = ispCache.get(ip);
+  if (cached) return cached;
+
+  // ── Try via proxy (each proxy is a different IP origin → no rate limit) ──
+  if (agent) {
+    try {
+      const res = await fetch(
+        `http://ip-api.com/json/${ip}?fields=status,country,city,isp,org`,
+        { agent, signal: AbortSignal.timeout(ISP_VIA_PROXY_TIMEOUT_MS) },
+      );
+      const data = await res.json() as IspInfo;
+      if (data.status !== 'fail') {
+        ispCache.set(ip, data);
+        return data;
+      }
+    } catch {
+      // Proxy couldn't route the request → fall through to direct fallback.
+    }
+  }
+
+  // ── Direct fallback (rate-limited) ──
+  return checkISPdirect(ip, skipRateLimit);
+}
+
+/**
+ * Rate-limited direct ISP lookup (≈40 req/min).
+ *
+ * Only invoked when the proxy-routed lookup fails (e.g. the proxy is
+ * reachable for HEAD requests but can't tunnel to ip-api.com).
+ */
+async function checkISPdirect(ip: string, skipRateLimit = false): Promise<IspInfo> {
   return ispQueue(async () => {
     if (!skipRateLimit) {
-      await new Promise(resolve => setTimeout(resolve, ISP_RATE_LIMIT_MS));
+      // Jitter around 1500ms to avoid a deterministic pattern
+      const jitter = Math.random() * 1000 - 500;
+      await new Promise(resolve => setTimeout(resolve, ISP_RATE_LIMIT_MS + jitter));
     }
+
     const res = await fetch(
       `http://ip-api.com/json/${ip}?fields=status,country,city,isp,org`,
       { signal: AbortSignal.timeout(ISP_TIMEOUT_MS) },
     );
-    return await res.json() as IspInfo;
+    const data = await res.json() as IspInfo;
+
+    // ip-api returns { status: "fail" } for invalid IPs or rate-limit hits
+    if (data.status === 'fail') {
+      return { status: 'fail', country: '', city: '', isp: 'Unknown', org: '' };
+    }
+
+    ispCache.set(ip, data);
+    return data;
   });
 }
 
@@ -135,7 +195,7 @@ export async function testProxy(options: TestProxyOptions): Promise<ProxyResult 
     // ── ISP / Geo ──
     if (isTestMode) console.log(`⏳ [2/3] Checando ISP...`);
     const ip = formattedProxy.split('://')[1].split(':')[0];
-    const geoData = await checkISP(ip, isTestMode);
+    const geoData = await checkISP(ip, agent, isTestMode);
     const ispName = geoData.isp || geoData.org || 'Desconhecido';
 
     const isCloud = CLOUD_PROVIDERS.some(p =>

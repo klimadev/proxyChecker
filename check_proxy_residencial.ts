@@ -53,7 +53,7 @@ async function main() {
           console.log(`   ISP:     ${scored.isp} (${scored.country})`);
           console.log(`   Proxy:   ${scored.proxy}\n`);
         } else if (scored.mbps > 1 || scored.ping < 1000) {
-          console.log(`[${scored.ping}ms|score:${scored.score}] 🏠 ${scored.isp} ${speedLabel}`);
+          console.log(`[${scored.ping}ms|score:${scored.score}] 🏠 ${scored.proxy} | ${scored.isp} ${speedLabel}`);
         }
       }
     }),
