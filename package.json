@@ -6,8 +6,9 @@
   "type": "module",
   "scripts": {
     "build": "tsc",
-    "check_proxy": "ts-node-esm check_proxy.ts",
-    "check_proxy_residencial": "ts-node-esm check_proxy_residencial.ts"
+    "test": "node --loader ts-node/esm --test ./proxy-utils.test.ts",
+    "check_proxy": "npm run build && node ./dist/check_proxy.js",
+    "check_proxy_residencial": "npm run build && node ./dist/check_proxy_residencial.js"
   },
   "keywords": [],
   "author": "",

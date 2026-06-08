@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "generated": "2026-04-07T00:00:00Z",
+  "entries": [
+    {
+      "package": "ts-node",
+      "topic": "esm-loader",
+      "path": ".tmp/external-context/ts-node/esm-loader.md",
+      "official_docs": "https://typestrong.org/ts-node/docs/esm/"
+    },
+    {
+      "package": "nodejs",
+      "topic": "esm-resolution",
+      "path": ".tmp/external-context/nodejs/esm-resolution.md",
+      "official_docs": "https://nodejs.org/docs/latest-v20.x/api/esm.html"
+    },
+    {
+      "package": "nodejs",
+      "topic": "package-exports-builtins",
+      "path": ".tmp/external-context/nodejs/package-exports-builtins.md",
+      "official_docs": "https://nodejs.org/docs/latest-v20.x/api/packages.html"
+    }
+  ]
+}

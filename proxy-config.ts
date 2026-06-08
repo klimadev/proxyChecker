@@ -1,0 +1,12 @@
+export const PROXY_SOURCE_URLS = [
+  'https://cdn.jsdelivr.net/gh/proxifly/free-proxy-list@main/proxies/all/data.txt',
+  'https://cdn.jsdelivr.net/gh/databay-labs/free-proxy-list@main/updated_proxies.txt',
+  'https://cdn.jsdelivr.net/gh/gfpcom/free-proxy-list@main/list.txt',
+  'https://cdn.jsdelivr.net/gh/vakhov/fresh-proxy-list@main/http.txt',
+];
+
+export const SPEED_TEST_SAMPLE_SIZES = [250_000, 1_000_000] as const;
+
+export function buildSpeedTestUrl(bytes: number): string {
+  return `https://speed.cloudflare.com/__down?bytes=${bytes}`;
+}

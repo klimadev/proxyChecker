@@ -4,60 +4,29 @@ import { SocksProxyAgent } from 'socks-proxy-agent';
 import { Agent } from 'http';
 import pLimit from 'p-limit';
 import fs from 'fs/promises';
+import { PROXY_SOURCE_URLS } from './proxy-config.js';
+import { measureAdaptiveSpeed, measureProxyLatency } from './proxy-probe.js';
+import { persistProxyResults } from './proxy-storage.js';
+import { scoreProxyResult, type ProxyResult } from './proxy-results.js';
+import { normalizeProxySourceEntries } from './proxy-source.js';
 
 // --- CONFIGURAÇÕES ---
 const TEST_TARGET_PROXY = 'socks5://104.248.197.67:1080';
 const CONCURRENCY = 50; // Concorrência alta para varrer rápido
 const MAX_TIMEOUT_PING = 3000; // 3s para responder o ping
 const TARGET_URL = 'https://www.google.com'; 
-
-// URL para teste de velocidade (1MB apenas, para ser rápido e não travar)
-const SPEED_TEST_URL = 'https://speed.cloudflare.com/__down?bytes=1000000'; 
+const OUTPUT_FILE = 'bons_proxies.json';
 
 const CLOUD_PROVIDERS = ['DigitalOcean', 'Amazon', 'Google', 'Microsoft', 'Hetzner', 'OVH', 'Oracle', 'Linode', 'Alibaba', 'Vultr', 'Choopa'];
-
-interface ProxyResult {
-    proxy: string;
-    ping: number;     // Latência em ms
-    mbps: number;     // Velocidade em MegaBits por segundo
-    isp: string;
-    country: string;
-    isCloud: boolean;
-}
 
 const args = process.argv.slice(2);
 const IS_TEST_MODE = args.includes('--test');
 
 function getAgent(proxyUrl: string): Agent | null {
     // Mantemos false para encontrar o máximo de proxies possível
-    const opts = { rejectUnauthorized: false }; 
-    if (proxyUrl.startsWith('socks')) return new SocksProxyAgent(proxyUrl, opts);
-    if (proxyUrl.startsWith('http')) return new HttpsProxyAgent(proxyUrl, opts);
+    if (proxyUrl.startsWith('socks')) return new SocksProxyAgent(proxyUrl);
+    if (proxyUrl.startsWith('http')) return new HttpsProxyAgent(proxyUrl);
     return null;
-}
-
-// Mede quantos MB/s o proxy aguenta
-async function measureSpeed(agent: Agent): Promise<number> {
-    try {
-        const start = performance.now();
-        const res = await fetch(SPEED_TEST_URL, { 
-            agent, 
-            signal: AbortSignal.timeout(10000) // 10s max para baixar 1MB
-        });
-        
-        if (!res.ok) return 0;
-        
-        const buffer = await res.arrayBuffer();
-        const end = performance.now();
-        
-        const durationSeconds = (end - start) / 1000;
-        const bits = buffer.byteLength * 8;
-        const mbps = (bits / 1_000_000) / durationSeconds;
-        
-        return parseFloat(mbps.toFixed(2));
-    } catch (e) {
-        return 0; // Se falhar o download, retorna 0 mas mantém o proxy válido pelo ping
-    }
 }
 
 async function checkISP(ip: string) {
@@ -76,18 +45,10 @@ async function testProxy(proxyStr: string): Promise<ProxyResult | null> {
 
     if (IS_TEST_MODE) console.log(`⏳ [1/3] Pingando: ${formattedProxy}...`);
 
-    const start = performance.now();
     try {
-        // 1. Teste de Latência (Ping)
-        const res = await fetch(TARGET_URL, {
-            agent: agent,
-            signal: AbortSignal.timeout(MAX_TIMEOUT_PING),
-            method: 'HEAD'
-        });
+        const latency = await measureProxyLatency(agent, TARGET_URL, MAX_TIMEOUT_PING, 3);
 
-        const ping = Math.round(performance.now() - start);
-
-        if (res.ok) {
+        if (latency) {
             // 2. Verifica ISP
             if (IS_TEST_MODE) console.log(`⏳ [2/3] Checando ISP...`);
             const ip = formattedProxy.split('://')[1].split(':')[0];
@@ -99,16 +60,18 @@ async function testProxy(proxyStr: string): Promise<ProxyResult | null> {
                 (geoData.org && geoData.org.toLowerCase().includes(p.toLowerCase()))
             );
 
-            // 3. Teste de Velocidade (Só se for Cloud ou Ping bom, ou Test Mode)
+            // 3. Teste de Velocidade (Só se for Cloud, latência boa ou Test Mode)
             let mbps = 0;
-            if (IS_TEST_MODE || isCloud || ping < 800) {
-                if (IS_TEST_MODE) console.log(`⏳ [3/3] Medindo Velocidade de Download (1MB)...`);
-                mbps = await measureSpeed(agent);
+            if (IS_TEST_MODE || isCloud || latency.medianPing < 800 || latency.successRate >= 0.67) {
+                if (IS_TEST_MODE) console.log(`⏳ [3/3] Medindo Velocidade de Download...`);
+                mbps = await measureAdaptiveSpeed(agent, 10000);
             }
 
             return {
                 proxy: formattedProxy,
-                ping,
+                ping: latency.medianPing,
+                p95Ping: latency.p95Ping,
+                successRate: latency.successRate,
                 mbps,
                 isp: ispName,
                 country: geoData.country || 'Unknown',
@@ -117,6 +80,8 @@ async function testProxy(proxyStr: string): Promise<ProxyResult | null> {
         }
     } catch (e) {
         if (IS_TEST_MODE) console.log(`❌ Erro: ${(e as Error).message}`);
+    } finally {
+        agent.destroy();
     }
     return null;
 }
@@ -131,7 +96,8 @@ async function main() {
         console.log("🌍 MODO SCAN GLOBAL");
         try {
             const rawList = await (await fetch('https://cdn.jsdelivr.net/gh/proxifly/free-proxy-list@main/proxies/all/data.txt')).text();
-            proxiesToTest = rawList.split('\n').map(p => p.trim()).filter(p => p);
+            const sources = await Promise.all(PROXY_SOURCE_URLS.map(async (url) => await (await fetch(url)).text()));
+            proxiesToTest = normalizeProxySourceEntries([rawList, ...sources].join('\n'));
             console.log(`📋 Carregados ${proxiesToTest.length} proxies.`);
         } catch (e) { return; }
     }
@@ -143,23 +109,27 @@ async function main() {
         return limit(async () => {
             const result = await testProxy(proxy);
             if (result) {
-                results.push(result);
+                const scoredResult = scoreProxyResult(result);
+                results.push(scoredResult);
                 
-                const icon = result.isCloud ? '💎' : '🟢';
-                const speedLabel = result.mbps > 0 ? `| 🚀 ${result.mbps} Mbps` : '';
+                const icon = scoredResult.isCloud ? '💎' : '🟢';
+                const speedLabel = scoredResult.mbps > 0 ? `| 🚀 ${scoredResult.mbps} Mbps` : '';
                 
                 if (IS_TEST_MODE) {
                     console.log("\n🎉 RELATÓRIO FINAL:");
-                    console.log(`   Ping:    ${result.ping}ms`);
-                    console.log(`   Speed:   ${result.mbps} Mbps`);
-                    console.log(`   Type:    ${result.isCloud ? 'DATACENTER (Cloud)' : 'RESIDENCIAL'}`);
-                    console.log(`   ISP:     ${result.isp} (${result.country})`);
-                    console.log(`   Proxy:   ${result.proxy}\n`);
+                    console.log(`   Ping:    ${scoredResult.ping}ms`);
+                    console.log(`   P95:     ${(scoredResult.p95Ping ?? 0)}ms`);
+                    console.log(`   Rate:    ${(((scoredResult.successRate ?? 0) * 100)).toFixed(0)}%`);
+                    console.log(`   Speed:   ${scoredResult.mbps} Mbps`);
+                    console.log(`   Score:   ${scoredResult.score}`);
+                    console.log(`   Type:    ${scoredResult.isCloud ? 'DATACENTER (Cloud)' : 'RESIDENCIAL'}`);
+                    console.log(`   ISP:     ${scoredResult.isp} (${scoredResult.country})`);
+                    console.log(`   Proxy:   ${scoredResult.proxy}\n`);
                 } else {
                     // Log resumido no scan
                     // Só mostra se for cloud ou muito rápido
-                    if (result.isCloud || result.mbps > 5) {
-                        console.log(`[${result.ping}ms] ${icon} ${result.isp} ${speedLabel}`);
+                    if (scoredResult.isCloud || scoredResult.mbps > 5) {
+                        console.log(`[${scoredResult.ping}ms|score:${scoredResult.score}] ${icon} ${scoredResult.isp} ${speedLabel}`);
                     }
                 }
             }
@@ -168,18 +138,25 @@ async function main() {
 
     await Promise.all(tasks);
 
-    if (!IS_TEST_MODE && results.length > 0) {
-        // Ordena por velocidade, depois por ping
-        results.sort((a, b) => b.mbps - a.mbps || a.ping - b.ping);
+    if (IS_TEST_MODE) {
+        if (results.length === 0) {
+            console.log("\n⚠️  Modo de teste concluído sem proxy válido; o alvo de teste pode estar indisponível.");
+        } else {
+            console.log(`\n✅ Modo de teste concluído com ${results.length} resultado(s).`);
+        }
+        return;
+    }
+
+    if (results.length > 0) {
+        const savedResults = await persistProxyResults(OUTPUT_FILE, results);
         
         console.log("\n\n🏆 TOP 5 CAMPEÕES:");
-        results.slice(0, 5).forEach(p => {
-             console.log(`🚀 ${p.mbps} Mbps | 📶 ${p.ping}ms | ${p.isp} | ${p.proxy}`);
+        savedResults.slice(0, 5).forEach(p => {
+             console.log(`🚀 ${p.mbps} Mbps | 📶 ${p.ping}ms | score:${p.score} | ${p.isp} | ${p.proxy}`);
         });
 
         // Salva em arquivo
-        await fs.writeFile('bons_proxies.json', JSON.stringify(results, null, 2));
-        console.log(`\n💾 Lista salva em 'bons_proxies.json' com ${results.length} proxies.`);
+        console.log(`\n💾 Lista salva em '${OUTPUT_FILE}' com ${savedResults.length} proxies.`);
     }
 }
 
