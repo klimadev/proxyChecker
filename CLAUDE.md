@@ -8,21 +8,30 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 # Build (compile TypeScript to dist/)
 npm run build
 
-# Run all tests (using Node.js built-in test runner)
+# Run all tests (including OmniRoute tests)
 npm test
 
 # Run a single test file directly
 tsx --test proxy-utils.test.ts
+tsx --test proxy-omniroute.test.ts
 
-# Run general proxy scanner (scans datacenter + cloud proxies)
+# Run proxy scanner (unified — wizard if no flags, headless if flags provided)
 npm run check_proxy
 
-# Run residential-only proxy scanner
+# Run residential-only scanner (backward-compat alias for --residential-only)
 npm run check_proxy_residencial
 
-# Test a single proxy (add --test flag to either scanner)
+# Test a single proxy in CLI mode
 node ./dist/check_proxy.js --test
-node ./dist/check_proxy_residencial.js --test
+
+# Headless mode with filters (skips wizard)
+node ./dist/check_proxy.js --protocols http,socks5 --min-score 50
+node ./dist/check_proxy.js --protocols socks5 --min-score 70 --residential-only
+
+# OmniRoute import/export
+node ./dist/check_proxy.js --omniroute-import meu_arquivo.txt --min-score 30
+node ./dist/check_proxy.js --omniroute  # export results also as OmniRoute .txt
+node ./dist/check_proxy.js --omniroute-import proxies.txt --omniroute
 
 # Important: always build before running scanners from dist/
 # Build is a single 80ms step — always rebuild, no excuses
@@ -34,22 +43,23 @@ The project is a TypeScript proxy checker that scrapes free proxy lists, tests t
 
 ### Entry Points
 
-- **`check_proxy.ts`** — General scanner. Tests all proxies, classifies as cloud/datacenter vs residential. Outputs to `bons_proxies.json`.
-- **`check_proxy_residencial.ts`** — Residential-only scanner. Filters out datacenter IPs via ISP lookup. Outputs to `TEST/bons_proxies_residenciais.json`.
-
-Both support `--test` flag to run a single proxy for debugging.
+- **`check_proxy.ts`** — Único entry point. Suporta wizard interativo (sem flags, via `@clack/prompts`) ou modo CLI headless (com `--protocols`, `--min-score`, `--residential-only`, `--omniroute`, `--omniroute-import`, `--test`). Aceita HTTP, HTTPS, SOCKS4, SOCKS5. Output: `bons_proxies.json` (ou `TEST/bons_proxies_residenciais.json` com `--residential-only`). OmniRoute export opcional via `--omniroute`.
+- **`check_proxy_residencial.ts`** — Removido. Substituído por `check_proxy.ts --residential-only`.
 
 ### Module Layers (all single-file, no nesting)
 
 | Module | Responsibility |
 |---|---|
-| `proxy-config.ts` | Constants: proxy source CDN URLs, speed test URL builder, sample sizes |
+| `proxy-config.ts` | Constants: proxy source CDN URLs, speed test URL builder, sample sizes, protocol types |
+| `proxy-cli.ts` | CLI argument parser via `process.argv` (zero deps) |
+| `proxy-wizard.ts` | Interactive wizard usando `@clack/prompts` (multiselect, text, confirm) |
 | `proxy-source.ts` | Raw proxy list parsing: normalizes schemes, skips comments, deduplicates |
 | `proxy-probe.ts` | Network probing: `measureProxyLatency()` does HEAD requests, `measureAdaptiveSpeed()` downloads from Cloudflare speed test |
 | `proxy-metrics.ts` | Pure calculations: `calculateMedian`, `calculateP95`, `calculateSuccessRate`, `calculateThroughputMbps` |
 | `proxy-scoring.ts` | Performance scoring: normalizes ping (0-3000ms) and speed (0-10 Mbps) into a 0-100 weighted score (70% ping, 30% speed) |
 | `proxy-results.ts` | Types (`ProxyResult`, `ScoredProxyResult`), ranking, and merge logic (keeps best result per proxy URL) |
 | `proxy-storage.ts` | Atomic JSON persistence: reads existing results, merges new ones, writes via temp-file-then-rename |
+| `proxy-omniroute.ts` | OmniRoute bulk format: `parseOmniRouteBulk()` for import, `formatAsOmniRouteBulk()` for export |
 | `proxy-fixtures.ts` | Test fixtures for all modules |
 
 ### Data Flow
@@ -108,4 +118,6 @@ Exemplos que NÃO justificam:
 - Scanners must be built first (`pnpm build`), then run from `dist/`
 - Native `fetch` (Node 24+) — no node-fetch dependency
 - `p-limit` controls concurrency (50 by default, 1 in test mode)
-- Supports HTTP, HTTPS, and SOCKS5 proxies
+- Supports HTTP, HTTPS, SOCKS4, and SOCKS5 proxies
+- Wizard interativo com `@clack/prompts` (multiselect, text, confirm) — moderno, polido, sem TUI bugado
+- OmniRoute bulk import/export: pipe-delimited format `NAME|HOST|PORT|USERNAME|PASSWORD|TYPE|REGION|STATUS|NOTES`

@@ -5,10 +5,10 @@
   "main": "dist/check_proxy.js",
   "type": "module",
   "scripts": {
-    "build": "tsup check_proxy.ts check_proxy_residencial.ts --clean --format esm --target node22",
+    "build": "tsup check_proxy.ts --clean --format esm --target node22",
     "test": "tsx --test proxy-utils.test.ts",
     "check_proxy": "pnpm build && node ./dist/check_proxy.js",
-    "check_proxy_residencial": "pnpm build && node ./dist/check_proxy_residencial.js"
+    "check_proxy_residencial": "pnpm build && node ./dist/check_proxy.js --residential-only"
   },
   "keywords": [],
   "author": "",
@@ -20,6 +20,7 @@
     "typescript": "^5.9.3"
   },
   "dependencies": {
+    "@clack/prompts": "^1.5.1",
     "https-proxy-agent": "^7.0.0",
     "p-limit": "^5.0.0",
     "socks-proxy-agent": "^8.0.0"

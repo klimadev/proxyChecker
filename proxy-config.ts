@@ -1,3 +1,13 @@
+export const PROTOCOLS = ['http', 'https', 'socks4', 'socks5'] as const;
+export type Protocol = typeof PROTOCOLS[number];
+
+export const PROTOCOL_LABELS: Record<Protocol, string> = {
+  http: 'HTTP',
+  https: 'HTTPS',
+  socks4: 'SOCKS4',
+  socks5: 'SOCKS5',
+};
+
 export const PROXY_SOURCE_URLS = [
   'https://cdn.jsdelivr.net/gh/proxifly/free-proxy-list@main/proxies/all/data.txt',
   'https://cdn.jsdelivr.net/gh/databay-labs/free-proxy-list@main/updated_proxies.txt',

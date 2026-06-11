@@ -6,7 +6,7 @@ import pLimit from 'p-limit';
 import { measureAdaptiveSpeed, measureProxyLatency, type LatencyProbeResult } from './proxy-probe.js';
 import { type ProxyResult, type ScoredProxyResult } from './proxy-results.js';
 import { normalizeProxySourceEntries } from './proxy-source.js';
-import { CLOUD_PROVIDERS, ISP_CACHE_FILE, PROXY_SOURCE_URLS, SCANNER_DEFAULTS } from './proxy-config.js';
+import { CLOUD_PROVIDERS, ISP_CACHE_FILE, PROXY_SOURCE_URLS, SCANNER_DEFAULTS, type Protocol } from './proxy-config.js';
 import { readProxyResults } from './proxy-storage.js';
 
 // ── Types ──────────────────────────────────────────────────────────────────────
@@ -29,6 +29,8 @@ export interface TestProxyOptions {
    * When `false`, datacenter proxies are filtered out and result includes `isResidential` instead.
    */
   includeCloud: boolean;
+  /** Only test proxies matching these protocols (e.g. ['http', 'socks5']). Default: all. */
+  acceptedProtocols?: Set<Protocol>;
   /** Target URL for latency HEAD requests */
   targetUrl: string;
   /** Per-request timeout for latency probes (ms) */
@@ -373,6 +375,12 @@ export async function testProxy(options: TestProxyOptions): Promise<ProxyResult 
 
   const agent = getAgent(formattedProxy);
   if (!agent) return null;
+
+  // ── Protocol filter ──
+  if (options.acceptedProtocols) {
+    const scheme = formattedProxy.split('://')[0]?.toLowerCase() as Protocol;
+    if (!options.acceptedProtocols.has(scheme)) return null;
+  }
 
   if (isTestMode) console.log(`⏳ [1/3] Pingando: ${formattedProxy}...`);
 
