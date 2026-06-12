@@ -28,7 +28,7 @@ export const ISP_CACHE_FILE = 'isp_cache.json';
 /** Shared defaults for scanner operations (target, timeouts, concurrency). */
 export const SCANNER_DEFAULTS = {
   targetUrl: 'https://www.google.com',
-  concurrency: 50,
+  concurrency: 200,
   pingTimeoutMs: 3000,
   speedTestTimeoutMs: 10_000,
   latencyAttempts: 3,

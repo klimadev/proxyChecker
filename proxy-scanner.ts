@@ -4,7 +4,7 @@ import fs from 'node:fs/promises';
 import http from 'node:http';
 import https from 'node:https';
 import pLimit from 'p-limit';
-import { probeViaIpify, type ProxyFetch } from './proxy-probe.js';
+import { probeViaIpApi, type ProxyFetch } from './proxy-probe.js';
 import { type ProxyResult, type ScoredProxyResult } from './proxy-results.js';
 import { normalizeProxySourceEntries } from './proxy-source.js';
 import {
@@ -177,31 +177,27 @@ export function createConnector(proxyUrl: string): ProxyConnector | null {
 /** In-memory cache: ip → IspInfo. Avoids redundant lookups and saves rate-limit quota. */
 const ispCache = new Map<string, IspInfo>();
 
-/** Delay between direct fallback requests (ip-api.com free tier: 45/min). */
-const ISP_RATE_LIMIT_MS = 1_500;
 /** Per-request timeout for the direct fallback. */
 const ISP_TIMEOUT_MS = 5_000;
-/** Per-request timeout for the proxy-routed lookup. */
-const ISP_VIA_PROXY_TIMEOUT_MS = 5_000;
 
-/** Serial queue for the direct fallback (only one IP origin → rate limit applies). */
-const ispQueue = pLimit(1);
+/** Pool for the direct fallback (ip-api.com free tier: 45 req/min). */
+const ispQueue = pLimit(45);
 
 /**
  * Resolve ISP / geo information for a proxy IP.
  *
- * Strategy (in order):
+ * Strategy:
  *  1. In-memory cache → instant if we've looked up this IP before.
- *  2. Via the proxy itself (reuses `proxyFetch`) → each proxy has its own IP origin,
- *     so no rate limit applies. Fast and scalable.
- *  3. Direct fallback (rate-limited to ~40 req/min) → used only when the proxy
- *     couldn't route the request.
+ *  2. In test mode: try via the proxy itself (bypasses per-IP rate limits).
+ *     In bulk mode this is skipped — SOCKS proxies rarely tunnel HTTP to
+ *     ip-api.com, and a 5s timeout per proxy kills throughput.
+ *  3. Direct fallback (pool of 45, ip-api free tier: 45 req/min) → used when
+ *     cache miss or proxy-routed lookup failed.
  *
  * @param ip         – The proxy IP to look up.
  * @param proxyFetch – Optional fetch wrapper that routes through the proxy.
- *                     When provided, the lookup is attempted through the proxy
- *                     first (bypasses per-IP rate limits).
- * @param skipRateLimit – If `true`, the direct fallback skips the 1.5 s delay.
+ *                     Only used in test mode (bulk mode skips it).
+ * @param skipRateLimit – If `true`, the direct fallback skips the rate-limit.
  */
 export async function checkISP(ip: string, proxyFetch?: ProxyFetch, skipRateLimit = false): Promise<IspInfo> {
   // ── Ensure persistent cache is loaded ──
@@ -211,12 +207,12 @@ export async function checkISP(ip: string, proxyFetch?: ProxyFetch, skipRateLimi
   const cached = ispCache.get(ip);
   if (cached) return cached;
 
-  // ── Try via proxy (each proxy is a different IP origin → no rate limit) ──
-  if (proxyFetch) {
+  // ── Via proxy (test mode only — in bulk it wastes 5s per proxy) ──
+  if (skipRateLimit && proxyFetch) {
     try {
       const res = await proxyFetch(
         `http://ip-api.com/json/${ip}?fields=status,country,city,isp,org`,
-        { signal: AbortSignal.timeout(ISP_VIA_PROXY_TIMEOUT_MS) },
+        { signal: AbortSignal.timeout(ISP_TIMEOUT_MS) },
       );
       const data = (await res.json()) as IspInfo;
       if (data.status !== 'fail') {
@@ -224,11 +220,11 @@ export async function checkISP(ip: string, proxyFetch?: ProxyFetch, skipRateLimi
         return data;
       }
     } catch {
-      // Proxy couldn't route the request → fall through to direct fallback.
+      // Fall through to direct fallback.
     }
   }
 
-  // ── Direct fallback (rate-limited) ──
+  // ── Direct fallback (pool of 45 concurrent slots) ──
   return checkISPdirect(ip, skipRateLimit);
 }
 
@@ -498,25 +494,25 @@ export async function testProxy(options: TestProxyOptions): Promise<ProxyResult 
       if (!options.acceptedProtocols.has(scheme)) return null;
     }
 
-    // ── Unified connectivity + latency probe via ipify ──
-    if (isTestMode) console.log(`🔍 Testando: ${formattedProxy}...`);
-    const probe = await probeViaIpify(connector.fetch, options.probeTimeoutMs ?? 5_000);
+    // ── Teste unificado: ip-api pelo proxy (latencia + IP + ISP, 1 request) ──
+    if (isTestMode) console.log('📡 Testando:', formattedProxy);
+    const probe = await probeViaIpApi(connector.fetch, options.probeTimeoutMs ?? 5_000);
+
     if (!probe.ok) {
-      if (isTestMode) console.log(`❌ ipify: ${probe.error}`);
+      if (isTestMode) console.log('❌', probe.error);
       return null;
     }
-    if (isTestMode) console.log(`✅ Conectado (IP: ${probe.ip}, ${probe.ping}ms)`);
 
-    // ── ISP / Geo ──
-    if (isTestMode) console.log(`⏳ Checando ISP...`);
-    const geoData = await checkISP(probe.ip, connector.fetch, isTestMode);
-    const ispName = geoData.isp || geoData.org || 'Desconhecido';
+    if (isTestMode) console.log('✅', probe.ip, '·', probe.ping + 'ms ·', probe.isp, '(' + probe.country + ')');
 
-    const isCloud = classifyCloud(geoData);
+    const isCloud = classifyCloud({
+      isp: probe.isp || '',
+      org: probe.org || '',
+      country: probe.country || '',
+      city: probe.city || '',
+      status: 'ok',
+    });
     if (!includeCloud && isCloud) return null;
-
-    // ── Result (no speed — removed for performance) ──
-    if (isTestMode) console.log(`✅ ISP: ${ispName} (${geoData.country}) ${isCloud ? '💎' : '🏠'}`);
 
     return {
       proxy: formattedProxy,
@@ -524,8 +520,8 @@ export async function testProxy(options: TestProxyOptions): Promise<ProxyResult 
       p95Ping: probe.ping,
       successRate: 1,
       mbps: 0,
-      isp: ispName,
-      country: geoData.country || 'Unknown',
+      isp: probe.isp || 'Unknown',
+      country: probe.country || 'Unknown',
       ...(includeCloud ? { isCloud } : { isResidential: !isCloud }),
     };
   } catch (e) {

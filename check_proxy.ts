@@ -9,7 +9,7 @@ import { parseOmniRouteBulk, formatAsOmniRouteBulk } from './proxy-omniroute.js'
 
 // ── Config ──
 const TEST_TARGET_PROXY = 'socks5://104.248.197.67:1080';
-const DEFAULT_CONCURRENCY = 50;
+const DEFAULT_CONCURRENCY = 200;
 
 const args = process.argv.slice(2);
 

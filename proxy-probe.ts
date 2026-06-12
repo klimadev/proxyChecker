@@ -6,27 +6,77 @@
  */
 export type ProxyFetch = (url: string | URL, init?: RequestInit) => Promise<Response>;
 
-/** Result of a single ipify-based connectivity + latency probe through a proxy. */
-export interface IpifyProbeResult {
+/** Result of a single combined probe through a proxy (connectivity + ISP via ip-api). */
+export interface IpApiProbeResult {
   ok: boolean;
   ip: string;
   ping: number;
+  isp?: string;
+  org?: string;
+  country?: string;
+  city?: string;
   error?: string;
 }
 
 /**
- * Unified connectivity + latency probe.
+ * Combined connectivity + latency + ISP probe.
  *
- * Calls `proxyFetch` (a pre-configured fetch wrapper that routes through
- * the targeted proxy) and parses the ipify JSON response.
+ * Fetches ip-api.com **through the proxy** — one request returns IP, ping,
+ * ISP, org, country, city. Replaces the old two-step (ipify + checkISP).
  *
- * Returns a normalised result with ok/ip/ping, or ok=false + error string
- * for any failure (network error, timeout, bad JSON, etc.).
+ * This cuts 1 full RTT per proxy (∼50% less network wait).
+ *
+ * Falls back when:
+ * - SOCKS proxies can't tunnel HTTP → `ok: false`
+ * - Request times out → `ok: false`
+ */
+export async function probeViaIpApi(
+  proxyFetch: ProxyFetch,
+  timeoutMs = 5_000,
+): Promise<IpApiProbeResult> {
+  try {
+    const startedAt = performance.now();
+
+    const response = await proxyFetch(
+      'http://ip-api.com/json/?fields=status,query,isp,org,country,city',
+      { signal: AbortSignal.timeout(timeoutMs) },
+    );
+
+    if (response.status !== 200) {
+      return { ok: false, ip: '', ping: 0, error: `HTTP ${response.status}` };
+    }
+
+    const data = (await response.json()) as Record<string, string>;
+
+    if (data.status === 'fail' || !data.query) {
+      return { ok: false, ip: '', ping: 0, error: 'ip-api fail' };
+    }
+
+    const ping = Math.round(performance.now() - startedAt);
+    return {
+      ok: true,
+      ip: data.query,
+      ping,
+      isp: data.isp || 'Unknown',
+      org: data.org || '',
+      country: data.country || 'Unknown',
+      city: data.city || '',
+    };
+  } catch (e) {
+    return { ok: false, ip: '', ping: 0, error: (e as Error).message };
+  }
+}
+
+/**
+ * Fallback connectivity-only probe via ipify (HTTPS).
+ *
+ * Used when ip-api fails (e.g. SOCKS proxies that only tunnel HTTPS).
+ * Returns IP + ping without ISP data.
  */
 export async function probeViaIpify(
   proxyFetch: ProxyFetch,
   timeoutMs = 5_000,
-): Promise<IpifyProbeResult> {
+): Promise<{ ok: boolean; ip: string; ping: number; error?: string }> {
   try {
     const startedAt = performance.now();
 
