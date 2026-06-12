@@ -1,17 +1,50 @@
-import pLimit from 'p-limit';
 import { readFile } from 'node:fs/promises';
-import { SCANNER_DEFAULTS } from './proxy-config.js';
+import { SCANNER_DEFAULTS, PROTOCOLS } from './proxy-config.js';
 import { parseCliArgs } from './proxy-cli.js';
 import { runWizard } from './proxy-wizard.js';
-import { testProxy, fetchProxySources, loadISPCache, saveISPCache, sortProxiesByHistory } from './proxy-scanner.js';
+import { fetchProxySources, loadISPCache, saveISPCache, sortProxiesByHistory, testProxy } from './proxy-scanner.js';
 import { persistProxyResults, readProxyResults } from './proxy-storage.js';
-import { scoreProxyResult, type ProxyResult } from './proxy-results.js';
+import { scoreProxyResult, compareProxyResults, type ProxyResult, type ScoredProxyResult } from './proxy-results.js';
 import { parseOmniRouteBulk, formatAsOmniRouteBulk } from './proxy-omniroute.js';
 
 // ── Config ──
 const TEST_TARGET_PROXY = 'socks5://104.248.197.67:1080';
+const DEFAULT_CONCURRENCY = 50;
 
 const args = process.argv.slice(2);
+
+// ── Efficient concurrent map (worker-pool pattern) ──────────────────────────────
+//
+// Replaces `p-limit` with zero-dependency worker-pool. Each "worker" pulls the
+// next item until all are done — avoids the closure overhead of per-item queuing.
+//
+// For I/O-bound work (network requests) this is the most efficient pattern in
+// Node.js — the event loop handles I/O scheduling at the OS level; the pool
+// just keeps N concurrent slots filled.
+
+async function workerPool<T, R>(
+  items: T[],
+  fn: (item: T) => Promise<R>,
+  concurrency: number,
+): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let next = 0;
+
+  async function worker(): Promise<void> {
+    while (next < items.length) {
+      const i = next++;
+      try {
+        results[i] = await fn(items[i]);
+      } catch {
+        // Individual task failures are handled inside `fn` → this is a safety net.
+      }
+    }
+  }
+
+  const size = Math.min(concurrency, items.length || 1);
+  await Promise.allSettled(Array.from({ length: size }, () => worker()));
+  return results;
+}
 
 // ── Main ──
 async function main() {
@@ -45,90 +78,144 @@ async function main() {
 
   if (!proxiesToTest.length && !cfg.isTestMode) return;
 
-  // ── Prioritise: test historically good ISPs first ──
+  const acceptedProtocols = new Set(cfg.protocols);
+
+  // ── Protocol breakdown (global mode) ──
+  if (!cfg.isTestMode) {
+    const protoCount = new Map<string, number>();
+    for (const p of proxiesToTest) {
+      const scheme = (p.split('://')[0] || 'http').toLowerCase();
+      protoCount.set(scheme, (protoCount.get(scheme) || 0) + 1);
+    }
+    const breakdown = [...protoCount.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .map(([p, c]) => `${p}:${c}`).join(', ');
+    console.log(`📊 Breakdown: ${breakdown}`);
+  }
+
+  // ── Pre-filter by protocol (only test what user asked for) ──
   let orderedProxies = proxiesToTest;
+  if (!cfg.isTestMode && cfg.protocols.length < PROTOCOLS.length) {
+    orderedProxies = proxiesToTest.filter(p => {
+      const s = (p.split('://')[0] || 'http').toLowerCase();
+      return acceptedProtocols.has(s as any);
+    });
+    console.log(`🔍 ${orderedProxies.length}/${proxiesToTest.length} serão testados (filtro: ${cfg.protocols.join(',')})`);
+  }
+
+  // ── Prioritise: test historically good ISPs first ──
   if (!cfg.isTestMode) {
     try {
       const history = await readProxyResults(outputFile);
-      orderedProxies = sortProxiesByHistory(proxiesToTest, history);
+      orderedProxies = sortProxiesByHistory(orderedProxies, history);
     } catch {
       // No history yet → keep original order.
     }
   }
 
-  const acceptedProtocols = new Set(cfg.protocols);
-  const limit = pLimit(cfg.isTestMode ? 1 : SCANNER_DEFAULTS.concurrency);
-  const results: ProxyResult[] = [];
+  const concurrency = cfg.isTestMode ? 1 : DEFAULT_CONCURRENCY;
+  const acceptedSet = acceptedProtocols;
 
-  const tasks = orderedProxies.map(proxy =>
-    limit(async () => {
-      const result = await testProxy({
-        proxyStr: proxy,
-        isTestMode: cfg.isTestMode,
-        includeCloud: !cfg.residentialOnly,
-        acceptedProtocols,
-        targetUrl: SCANNER_DEFAULTS.targetUrl,
-        pingTimeoutMs: SCANNER_DEFAULTS.pingTimeoutMs,
-        speedTestTimeoutMs: SCANNER_DEFAULTS.speedTestTimeoutMs,
-        latencyAttempts: SCANNER_DEFAULTS.latencyAttempts,
-        // Test speed for all cloud proxies; for residential only if ping or success rate is good.
-        speedTestCondition: (latency, isCloud) =>
-          isCloud || latency.medianPing < 800 || latency.successRate >= 0.67,
-      });
+  // ── Test harness ──
+  const testOne = (proxy: string): Promise<ProxyResult | null> =>
+    testProxy({
+      proxyStr: proxy,
+      isTestMode: cfg.isTestMode,
+      includeCloud: !cfg.residentialOnly,
+      acceptedProtocols: acceptedSet,
+      probeTimeoutMs: SCANNER_DEFAULTS.pingTimeoutMs,
+    });
 
-      if (result) {
-        const scored = scoreProxyResult(result);
+  // Log result if it is useful enough (fast or cloud — speed no longer displayed).
+  const logResult = (scored: ScoredProxyResult): void => {
+    const icon = scored.isCloud ? '💎' : '🟢';
+    console.log(`[${scored.ping}ms|score:${scored.score}] ${icon} ${scored.proxy} | ${scored.isp}`);
+  };
 
-        // ── Score filter (skip proxies below minimum score) ──
-        if (scored.score < cfg.minScore) return;
-
-        results.push(scored);
-
-        const icon = scored.isCloud ? '💎' : '🟢';
-        const speedLabel = scored.mbps > 0 ? `| 🚀 ${scored.mbps} Mbps` : '';
-
-        if (cfg.isTestMode) {
-          console.log('\n🎉 RELATÓRIO FINAL:');
-          console.log(`   Ping:    ${scored.ping}ms`);
-          console.log(`   P95:     ${(scored.p95Ping ?? 0)}ms`);
-          console.log(`   Rate:    ${(((scored.successRate ?? 0) * 100)).toFixed(0)}%`);
-          console.log(`   Speed:   ${scored.mbps} Mbps`);
-          console.log(`   Score:   ${scored.score}`);
-          console.log(`   Type:    ${scored.isCloud ? 'DATACENTER (Cloud)' : 'RESIDENCIAL'}`);
-          console.log(`   ISP:     ${scored.isp} (${scored.country})`);
-          console.log(`   Proxy:   ${scored.proxy}\n`);
-        } else if (scored.isCloud || scored.mbps > 5) {
-          console.log(`[${scored.ping}ms|score:${scored.score}] ${icon} ${scored.proxy} | ${scored.isp} ${speedLabel}`);
-        }
-      }
-    }),
-  );
-
-  await Promise.all(tasks);
+  let results: ScoredProxyResult[];
 
   if (cfg.isTestMode) {
-    console.log(
-      results.length === 0
-        ? '\n⚠️  Modo de teste concluído sem proxy válido.'
-        : `\n✅ Modo de teste concluído com ${results.length} resultado(s).`,
-    );
-    await saveISPCache();
-    return;
+    // ── Single-proxy test mode (verbose) ──
+    const result = await testOne(orderedProxies[0]);
+    if (result) {
+      const scored = scoreProxyResult(result);
+      if (scored.score >= cfg.minScore) {
+        results = [scored];
+        console.log('\n🎉 RELATÓRIO FINAL:');
+        console.log(`   Ping:    ${scored.ping}ms`);
+        console.log(`   Score:   ${scored.score}`);
+        console.log(`   Type:    ${scored.isCloud ? 'DATACENTER (Cloud)' : 'RESIDENCIAL'}`);
+        console.log(`   ISP:     ${scored.isp} (${scored.country})`);
+        console.log(`   Proxy:   ${scored.proxy}\n`);
+      } else {
+        console.log('\n⚠️  Proxy abaixo do score mínimo.\n');
+        results = [];
+      }
+    } else {
+      console.log('\n⚠️  Modo de teste concluído sem proxy válido.\n');
+      results = [];
+    }
+  } else {
+    // ── Bulk mode: high concurrency, muted logging ──
+    // We report only the "good" ones inline (cloud or high-scoring).
+    let testedCount = 0;
+    const progressTimer = setInterval(() => {
+      if (testedCount > 0) {
+        console.log(`⏳ ${testedCount}/${orderedProxies.length} verificados... (${cfg.protocols.join(',')}, score≥${cfg.minScore})`);
+      }
+    }, 4_000);
+
+    const testOneWithProgress = (proxy: string): Promise<ProxyResult | null> =>
+      testOne(proxy).then(r => { testedCount++; return r; });
+
+    const rawResults = await workerPool(orderedProxies, testOneWithProgress, concurrency);
+    clearInterval(progressTimer);
+
+    results = rawResults
+      .filter((r): r is NonNullable<typeof r> => r != null)
+      .map(r => {
+        const scored = scoreProxyResult(r);
+        if (scored.score >= cfg.minScore) {
+          // Log only interesting results
+          if (scored.isCloud || scored.score > 50) logResult(scored);
+        }
+        return scored;
+      })
+      .filter(r => r.score >= cfg.minScore);
+
+    results.sort(compareProxyResults);
+
+    const probedCount = rawResults.filter(r => r != null).length;
+    console.log(`\n✅ ${proxiesToTest.length} carregados · ${rawResults.length} filtrados · ${probedCount} responderam · ${results.length} aprovados (score >= ${cfg.minScore})`);
+
+    if (results.length === 0 && probedCount > 0) {
+      console.log('\n⚠️  Nenhuma proxy aprovada. Sugestões:');
+      console.log('   · Tente --test para verificar conectividade com proxy específico');
+      console.log('   · Reduza --min-score (atual: ' + cfg.minScore + ')');
+      if (cfg.residentialOnly) console.log('   · Remova --residential-only para incluir datacenters');
+      console.log('   · Execute de novo — listas públicas de proxy mudam rapidamente');
+    }
   }
 
-  if (results.length > 0) {
-    const saved = await persistProxyResults(outputFile, results);
+  if (!cfg.isTestMode) {
+    if (results.length > 0) {
+      const saved = await persistProxyResults(outputFile, results);
 
-    console.log('\n\n🏆 TOP 5 CAMPEÕES:');
-    saved.slice(0, 5).forEach(p =>
-      console.log(`🚀 ${p.mbps} Mbps | 📶 ${p.ping}ms | score:${p.score} | ${p.isp} | ${p.proxy}`),
-    );
+      // TOP 5 apenas do scan atual
+      const topFromRun = saved.slice(0, 5);
+      if (topFromRun.length > 0) {
+        console.log(`\n🏆 TOP 5 — ${cfg.protocols.join(',')} (score≥${cfg.minScore}):`);
+        topFromRun.forEach(p =>
+          console.log(`📶 ${p.ping}ms | score:${p.score} | ${p.isp} | ${p.proxy}`),
+        );
+      }
 
-    console.log(`\n💾 Lista salva em '${outputFile}' com ${saved.length} proxies.`);
+      console.log(`\n💾 ${results.length} proxies salvas em '${outputFile}'.`);
 
-    // ── OmniRoute export ──
-    if (cfg.omniroute) {
-      await exportOmniRoute(saved);
+      // ── OmniRoute export ──
+      if (cfg.omniroute) {
+        await exportOmniRoute(saved);
+      }
     }
   }
 
@@ -165,12 +252,12 @@ async function loadProxies(omnirouteImport?: string): Promise<string[]> {
 }
 
 /** Export results in OmniRoute bulk format alongside the JSON output. */
-async function exportOmniRoute(results: ProxyResult[]): Promise<void> {
+async function exportOmniRoute(results: ScoredProxyResult[]): Promise<void> {
   const { writeFile } = await import('node:fs/promises');
   const omniPath = 'bons_proxies_omniroute.txt';
 
   try {
-    const text = formatAsOmniRouteBulk(results.map(r => ({ ...r, score: r.score ?? 0 })));
+    const text = formatAsOmniRouteBulk(results);
     await writeFile(omniPath, text, 'utf8');
     console.log(`📄 OmniRoute exportado em '${omniPath}'.`);
   } catch (e) {

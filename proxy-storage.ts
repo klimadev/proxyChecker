@@ -1,6 +1,6 @@
 import fs from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
-import { mergeProxyResults, type ProxyResult, type ScoredProxyResult } from './proxy-results.js';
+import { rankProxyResults, type ProxyResult, type ScoredProxyResult } from './proxy-results.js';
 
 export async function readProxyResults(filePath: string): Promise<ProxyResult[]> {
   try {
@@ -23,12 +23,11 @@ export async function persistProxyResults(
 ): Promise<ScoredProxyResult[]> {
   await fs.mkdir(dirname(filePath), { recursive: true });
 
-  const existing = await readProxyResults(filePath);
-  const merged = mergeProxyResults(existing, incoming);
+  const ranked = rankProxyResults(incoming);
   const tempPath = join(dirname(filePath), `.${basename(filePath)}.tmp`);
 
-  await fs.writeFile(tempPath, JSON.stringify(merged, null, 2), 'utf8');
+  await fs.writeFile(tempPath, JSON.stringify(ranked, null, 2), 'utf8');
   await fs.rename(tempPath, filePath);
 
-  return merged;
+  return ranked;
 }

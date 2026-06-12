@@ -1,12 +1,19 @@
-import { HttpsProxyAgent } from 'https-proxy-agent';
+import { ProxyAgent } from 'undici';
 import { SocksProxyAgent } from 'socks-proxy-agent';
-import type { Agent } from 'node:http';
 import fs from 'node:fs/promises';
+import http from 'node:http';
+import https from 'node:https';
 import pLimit from 'p-limit';
-import { measureAdaptiveSpeed, measureProxyLatency, type LatencyProbeResult } from './proxy-probe.js';
+import { probeViaIpify, type ProxyFetch } from './proxy-probe.js';
 import { type ProxyResult, type ScoredProxyResult } from './proxy-results.js';
 import { normalizeProxySourceEntries } from './proxy-source.js';
-import { CLOUD_PROVIDERS, ISP_CACHE_FILE, PROXY_SOURCE_URLS, SCANNER_DEFAULTS, type Protocol } from './proxy-config.js';
+import {
+  CLOUD_PROVIDERS,
+  ISP_CACHE_FILE,
+  PROXY_SOURCE_URLS,
+  SCANNER_DEFAULTS,
+  type Protocol,
+} from './proxy-config.js';
 import { readProxyResults } from './proxy-storage.js';
 
 // ── Types ──────────────────────────────────────────────────────────────────────
@@ -31,26 +38,137 @@ export interface TestProxyOptions {
   includeCloud: boolean;
   /** Only test proxies matching these protocols (e.g. ['http', 'socks5']). Default: all. */
   acceptedProtocols?: Set<Protocol>;
-  /** Target URL for latency HEAD requests */
-  targetUrl: string;
-  /** Per-request timeout for latency probes (ms) */
-  pingTimeoutMs: number;
-  /** Timeout for the download speed test (ms) */
-  speedTestTimeoutMs: number;
-  /** Number of HEAD attempts for latency measurement */
-  latencyAttempts: number;
-  /**
-   * Optional override for deciding when to run the speed test.
-   * Default: `isTestMode || latency.medianPing < 800 || latency.successRate >= 0.67`
-   */
-  speedTestCondition?: (latency: LatencyProbeResult, isCloud: boolean) => boolean;
+  /** Per-request timeout for the ipify probe (ms). */
+  probeTimeoutMs?: number;
 }
 
-// ── Agent Factory ──────────────────────────────────────────────────────────────
+// ── SOCKS Fetch (Node http/https modules) ────────────────────────────────────────
+//
+// Node 24's native `fetch()` silently ignores `http.Agent` instances (including
+// `SocksProxyAgent`). SOCKS proxies MUST use Node's built-in `http.request` /
+// `https.request` which correctly route through an `http.Agent`.
+//
+// This helper wraps that into a minimal Response-compatible object so callers
+// (e.g. probeViaIpify) don't need to know the transport details.
 
-export function getAgent(proxyUrl: string): Agent | null {
-  if (proxyUrl.startsWith('socks')) return new SocksProxyAgent(proxyUrl);
-  if (proxyUrl.startsWith('http')) return new HttpsProxyAgent(proxyUrl);
+function socksFetch(
+  url: string | URL,
+  agent: http.Agent,
+  init?: RequestInit,
+): Promise<Response> {
+  const parsed = new URL(url);
+  const mod = parsed.protocol === 'https:' ? https : http;
+
+  return new Promise((resolve, reject) => {
+    const req = mod.request(
+      parsed,
+      {
+        agent,
+        method: init?.method || 'GET',
+        signal: init?.signal as AbortSignal | undefined,
+        headers: init?.headers as Record<string, string> | undefined,
+        // follow redirects by default (like fetch does)
+        rejectUnauthorized: false,
+      },
+      (res) => {
+        const chunks: Buffer[] = [];
+        res.on('data', (chunk: Buffer) => chunks.push(chunk));
+        res.on('end', () => {
+          const body = Buffer.concat(chunks);
+          const headers = new Headers();
+          if (res.headers) {
+            for (const [k, v] of Object.entries(res.headers)) {
+              if (v) headers.set(k, Array.isArray(v) ? v.join(', ') : v);
+            }
+          }
+          // Minimal Response-compatible object
+          resolve({
+            ok: res.statusCode !== undefined && res.statusCode >= 200 && res.statusCode < 300,
+            status: res.statusCode ?? 0,
+            statusText: res.statusMessage ?? '',
+            headers,
+            body: null as unknown as ReadableStream, // not used by callers
+            bodyUsed: false,
+            redirected: false,
+            type: 'basic' as ResponseType,
+            url: parsed.href,
+            clone: () => this,
+            arrayBuffer: async () => body.buffer as ArrayBuffer,
+            blob: async () => new Blob([body]),
+            formData: async () => { throw new Error('not implemented'); },
+            json: async () => JSON.parse(body.toString()),
+            text: async () => body.toString(),
+          } as Response);
+        });
+      },
+    );
+
+    req.on('error', (err) => {
+      // Map ECONNRESET / ETIMEDOUT / socket hangup into an AbortError-like
+      // so the caller's AbortSignal timeout logic treats it consistently.
+      if ((err as NodeJS.ErrnoException).code === 'ECONNRESET' ||
+          (err as NodeJS.ErrnoException).code === 'ETIMEDOUT' ||
+          (err as NodeJS.ErrnoException).code === 'ECONNREFUSED') {
+        const abort = new DOMException('socket error', 'AbortError');
+        reject(abort);
+      } else {
+        reject(err);
+      }
+    });
+
+    req.end();
+  });
+}
+
+// ── Proxy Connector ─────────────────────────────────────────────────────────────
+//
+// Wraps the two different proxy APIs (undici Dispatcher for HTTP/S,
+// http.Agent for SOCKS) behind a single `fetch()` callable.
+
+interface ProxyConnector {
+  fetch: ProxyFetch;
+  close: () => void;
+}
+
+/**
+ * Create a `fetch` wrapper that routes through the given proxy.
+ *
+ * - HTTP / HTTPS → uses **undici.ProxyAgent** (native C++, fast)
+ * - SOCKS4/SOCKS5 → uses **socks-proxy-agent** (JS, best available)
+ * - Unsupported protocol → returns `null`
+ */
+/**
+ * Create a `fetch` wrapper that routes through the given proxy.
+ *
+ * - HTTP / HTTPS → uses **undici.ProxyAgent** (native C++, fast)
+ * - SOCKS4/SOCKS5 → uses **socks-proxy-agent** (JS, best available)
+ * - Unsupported protocol → returns `null`
+ *
+ * Both agents receive an explicit timeout so unresponsive proxies don't
+ * hang the pool forever — `AbortSignal.timeout` alone is insufficient for
+ * SOCKS (the handshake can stall past the signal deadline).
+ */
+export function createConnector(proxyUrl: string): ProxyConnector | null {
+  const timeout = SCANNER_DEFAULTS.pingTimeoutMs;
+
+  if (proxyUrl.startsWith('socks')) {
+    const agent = new SocksProxyAgent(proxyUrl, { timeout });
+    return {
+      fetch: (url, init) => socksFetch(url, agent, init),
+      close: () => agent.destroy(),
+    };
+  }
+
+  if (proxyUrl.startsWith('http')) {
+    // undici's ProxyAgent handles both HTTP and HTTPS targets through
+    // HTTP CONNECT tunnels — native C++, less JS overhead.
+    const dispatcher = new ProxyAgent(proxyUrl);
+    return {
+      fetch: (url, init) => fetch(url, { ...init, dispatcher }),
+      close: () => dispatcher.close(),
+    };
+  }
+
   return null;
 }
 
@@ -74,17 +192,18 @@ const ispQueue = pLimit(1);
  *
  * Strategy (in order):
  *  1. In-memory cache → instant if we've looked up this IP before.
- *  2. Via the proxy itself (reuses `agent`) → each proxy has its own IP origin,
+ *  2. Via the proxy itself (reuses `proxyFetch`) → each proxy has its own IP origin,
  *     so no rate limit applies. Fast and scalable.
  *  3. Direct fallback (rate-limited to ~40 req/min) → used only when the proxy
  *     couldn't route the request.
  *
- * @param ip     – The proxy IP to look up.
- * @param agent  – Optional proxy agent. When provided, the lookup is attempted
- *                 through the proxy first (bypasses per-IP rate limits).
+ * @param ip         – The proxy IP to look up.
+ * @param proxyFetch – Optional fetch wrapper that routes through the proxy.
+ *                     When provided, the lookup is attempted through the proxy
+ *                     first (bypasses per-IP rate limits).
  * @param skipRateLimit – If `true`, the direct fallback skips the 1.5 s delay.
  */
-export async function checkISP(ip: string, agent?: Agent, skipRateLimit = false): Promise<IspInfo> {
+export async function checkISP(ip: string, proxyFetch?: ProxyFetch, skipRateLimit = false): Promise<IspInfo> {
   // ── Ensure persistent cache is loaded ──
   await loadISPCache();
 
@@ -93,13 +212,13 @@ export async function checkISP(ip: string, agent?: Agent, skipRateLimit = false)
   if (cached) return cached;
 
   // ── Try via proxy (each proxy is a different IP origin → no rate limit) ──
-  if (agent) {
+  if (proxyFetch) {
     try {
-      const res = await fetch(
+      const res = await proxyFetch(
         `http://ip-api.com/json/${ip}?fields=status,country,city,isp,org`,
-        { agent, signal: AbortSignal.timeout(ISP_VIA_PROXY_TIMEOUT_MS) },
+        { signal: AbortSignal.timeout(ISP_VIA_PROXY_TIMEOUT_MS) },
       );
-      const data = await res.json() as IspInfo;
+      const data = (await res.json()) as IspInfo;
       if (data.status !== 'fail') {
         ispCache.set(ip, data);
         return data;
@@ -117,7 +236,7 @@ export async function checkISP(ip: string, agent?: Agent, skipRateLimit = false)
  * Rate-limited direct ISP lookup (≈40 req/min).
  *
  * Only invoked when the proxy-routed lookup fails (e.g. the proxy is
- * reachable for HEAD requests but can't tunnel to ip-api.com).
+ * reachable for GET requests but can't tunnel to ip-api.com).
  */
 async function checkISPdirect(ip: string, skipRateLimit = false): Promise<IspInfo> {
   return ispQueue(async () => {
@@ -131,7 +250,7 @@ async function checkISPdirect(ip: string, skipRateLimit = false): Promise<IspInf
       `http://ip-api.com/json/${ip}?fields=status,country,city,isp,org`,
       { signal: AbortSignal.timeout(ISP_TIMEOUT_MS) },
     );
-    const data = await res.json() as IspInfo;
+    const data = (await res.json()) as IspInfo;
 
     // ip-api returns { status: "fail" } for invalid IPs or rate-limit hits
     if (data.status === 'fail') {
@@ -198,10 +317,7 @@ export async function saveISPCache(): Promise<void> {
  * @param history – Scored results from a previous scan (e.g. `bons_proxies.json`).
  * @returns A new array ordered by priority (best ISPs first).
  */
-export function sortProxiesByHistory(
-  proxies: string[],
-  history: ScoredProxyResult[],
-): string[] {
+export function sortProxiesByHistory(proxies: string[], history: ScoredProxyResult[]): string[] {
   // ── Aggregate average score per ISP from history ──
   const scoreByIsp = new Map<string, number>();
   const countByIsp = new Map<string, number>();
@@ -230,9 +346,9 @@ export function sortProxiesByHistory(
       if (cached && cached.isp) {
         const avgScore = avgScoreByIsp.get(cached.isp);
         if (avgScore !== undefined) {
-          if (avgScore > 50) priority = 0;       // high
-          else if (avgScore >= 30) priority = 1;  // medium
-          else priority = 2;                       // low
+          if (avgScore > 50) priority = 0; // high
+          else if (avgScore >= 30) priority = 1; // medium
+          else priority = 2; // low
         }
       }
     }
@@ -297,7 +413,7 @@ const PROXY_FETCH_TIMEOUT_MS = 15_000;
  * are available or all proxy attempts fail.
  */
 async function fetchWithProxyFallback(url: string, directTimeoutMs: number): Promise<string> {
-  // ── Attempt #1: via cached proxies ──
+  // ── Attempt #1: via cached proxies (uses createConnector for native perf) ──
   try {
     const cached = await readProxyResults('./bons_proxies.json');
     const httpProxies = cached.filter(p => p.proxy.startsWith('http'));
@@ -305,9 +421,10 @@ async function fetchWithProxyFallback(url: string, directTimeoutMs: number): Pro
 
     if (topProxies.length > 0) {
       const fetches = topProxies.map(p => {
-        const agent = getAgent(p.proxy);
-        if (!agent) throw new Error(`unsupported proxy: ${p.proxy}`);
-        return fetch(url, { agent, signal: AbortSignal.timeout(PROXY_FETCH_TIMEOUT_MS) }).then(r => r.text());
+        const connector = createConnector(p.proxy);
+        if (!connector) throw new Error(`unsupported proxy: ${p.proxy}`);
+        const { fetch: pf, close } = connector;
+        return pf(url, { signal: AbortSignal.timeout(PROXY_FETCH_TIMEOUT_MS) }).finally(close);
       });
 
       return await Promise.any(fetches);
@@ -351,70 +468,62 @@ export async function fetchProxySources(): Promise<string[]> {
 // ── Shared Proxy Test ──────────────────────────────────────────────────────────
 
 /**
- * Test a single proxy: measure latency, check ISP/geo, and optionally measure
- * download speed.
+ * Test a single proxy: measure connectivity + latency via ipify, look up ISP
+ * and geo, classify as cloud or residential, and return a scored result.
  *
  * Returns `null` when the proxy is unreachable, unsupported, or excluded by
  * `includeCloud`.
+ *
+ * ### What changed (fast-path refactor):
+ * - Removed the download-speed test (3× HEAD + Cloudflare download)
+ * - Merged connectivity + latency into a single ipify GET
+ * - Score is now latency‑only (ping → 0–100)
+ * - HTTP/S proxies use undici ProxyAgent (native C++) instead of https-proxy-agent
  */
 export async function testProxy(options: TestProxyOptions): Promise<ProxyResult | null> {
-  const {
-    proxyStr,
-    isTestMode,
-    includeCloud,
-    targetUrl,
-    pingTimeoutMs,
-    speedTestTimeoutMs,
-    latencyAttempts,
-  } = options;
+  const { proxyStr, isTestMode, includeCloud } = options;
 
   let formattedProxy = proxyStr;
   if (!formattedProxy.includes('://')) {
     formattedProxy = `http://${formattedProxy}`;
   }
 
-  const agent = getAgent(formattedProxy);
-  if (!agent) return null;
-
-  // ── Protocol filter ──
-  if (options.acceptedProtocols) {
-    const scheme = formattedProxy.split('://')[0]?.toLowerCase() as Protocol;
-    if (!options.acceptedProtocols.has(scheme)) return null;
-  }
-
-  if (isTestMode) console.log(`⏳ [1/3] Pingando: ${formattedProxy}...`);
+  const connector = createConnector(formattedProxy);
+  if (!connector) return null;
 
   try {
-    const latency = await measureProxyLatency(agent, targetUrl, pingTimeoutMs, latencyAttempts);
-    if (!latency) return null;
+    // ── Protocol filter ──
+    if (options.acceptedProtocols) {
+      const scheme = formattedProxy.split('://')[0]?.toLowerCase() as Protocol;
+      if (!options.acceptedProtocols.has(scheme)) return null;
+    }
+
+    // ── Unified connectivity + latency probe via ipify ──
+    if (isTestMode) console.log(`🔍 Testando: ${formattedProxy}...`);
+    const probe = await probeViaIpify(connector.fetch, options.probeTimeoutMs ?? 5_000);
+    if (!probe.ok) {
+      if (isTestMode) console.log(`❌ ipify: ${probe.error}`);
+      return null;
+    }
+    if (isTestMode) console.log(`✅ Conectado (IP: ${probe.ip}, ${probe.ping}ms)`);
 
     // ── ISP / Geo ──
-    if (isTestMode) console.log(`⏳ [2/3] Checando ISP...`);
-    const ip = formattedProxy.split('://')[1].split(':')[0];
-    const geoData = await checkISP(ip, agent, isTestMode);
+    if (isTestMode) console.log(`⏳ Checando ISP...`);
+    const geoData = await checkISP(probe.ip, connector.fetch, isTestMode);
     const ispName = geoData.isp || geoData.org || 'Desconhecido';
 
     const isCloud = classifyCloud(geoData);
-
     if (!includeCloud && isCloud) return null;
 
-    // ── Speed ──
-    let mbps = 0;
-    const shouldTestSpeed = options.speedTestCondition
-      ? options.speedTestCondition(latency, isCloud)
-      : isTestMode || latency.medianPing < 800 || latency.successRate >= 0.67;
-
-    if (shouldTestSpeed) {
-      if (isTestMode) console.log(`⏳ [3/3] Medindo Velocidade de Download...`);
-      mbps = await measureAdaptiveSpeed(agent, speedTestTimeoutMs);
-    }
+    // ── Result (no speed — removed for performance) ──
+    if (isTestMode) console.log(`✅ ISP: ${ispName} (${geoData.country}) ${isCloud ? '💎' : '🏠'}`);
 
     return {
       proxy: formattedProxy,
-      ping: latency.medianPing,
-      p95Ping: latency.p95Ping,
-      successRate: latency.successRate,
-      mbps,
+      ping: probe.ping,
+      p95Ping: probe.ping,
+      successRate: 1,
+      mbps: 0,
       isp: ispName,
       country: geoData.country || 'Unknown',
       ...(includeCloud ? { isCloud } : { isResidential: !isCloud }),
@@ -423,6 +532,6 @@ export async function testProxy(options: TestProxyOptions): Promise<ProxyResult 
     if (isTestMode) console.log(`❌ Erro: ${(e as Error).message}`);
     return null;
   } finally {
-    agent.destroy();
+    connector.close();
   }
 }

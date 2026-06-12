@@ -1,11 +1,9 @@
 export interface ProxyPerformanceInput {
   ping: number;
-  mbps: number;
 }
 
 export interface ProxyPerformanceScore {
   pingScore: number;
-  speedScore: number;
   score: number;
 }
 
@@ -32,14 +30,19 @@ export function normalizeToUnitInterval(
   return Number(scaled.toFixed(3));
 }
 
+/**
+ * Score a proxy based purely on latency (ping).
+ *
+ * Ping range: 0–3000 ms, inverted so lower ping → higher score.
+ * Speed component was removed — it added complexity without real benefit
+ * for the primary use case (finding responsive proxies fast).
+ */
 export function normalizeProxyPerformance(input: ProxyPerformanceInput): ProxyPerformanceScore {
   const pingScore = normalizeToUnitInterval(input.ping, 0, 3000, { invert: true });
-  const speedScore = normalizeToUnitInterval(input.mbps, 0, 10);
-  const score = Math.round((pingScore * 0.7 + speedScore * 0.3) * 100);
+  const score = Math.round(pingScore * 100);
 
   return {
     pingScore,
-    speedScore,
     score,
   };
 }

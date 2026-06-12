@@ -1,93 +1,58 @@
-import type { Agent } from 'node:http';
-import { buildSpeedTestUrl, SPEED_TEST_SAMPLE_SIZES } from './proxy-config.js';
-import {
-  calculateMedian,
-  calculateP95,
-  calculateSuccessRate,
-  calculateThroughputMbps,
-} from './proxy-metrics.js';
+/**
+ * A fetch-compatible function that routes through a proxy connector.
+ *
+ * Wraps native `fetch()` but bakes in the proxy's `agent` or `dispatcher`
+ * so callers don't need to know the transport details.
+ */
+export type ProxyFetch = (url: string | URL, init?: RequestInit) => Promise<Response>;
 
-export interface LatencyProbeResult {
-  medianPing: number;
-  p95Ping: number;
-  successRate: number;
-  attempts: number;
+/** Result of a single ipify-based connectivity + latency probe through a proxy. */
+export interface IpifyProbeResult {
+  ok: boolean;
+  ip: string;
+  ping: number;
+  error?: string;
 }
 
-export async function measureProxyLatency(
-  agent: Agent,
-  targetUrl: string,
-  timeoutMs: number,
-  attempts = 3,
-): Promise<LatencyProbeResult | null> {
-  const latencies: number[] = [];
-  let successes = 0;
-
-  for (let attempt = 0; attempt < attempts; attempt += 1) {
+/**
+ * Unified connectivity + latency probe.
+ *
+ * Calls `proxyFetch` (a pre-configured fetch wrapper that routes through
+ * the targeted proxy) and parses the ipify JSON response.
+ *
+ * Returns a normalised result with ok/ip/ping, or ok=false + error string
+ * for any failure (network error, timeout, bad JSON, etc.).
+ */
+export async function probeViaIpify(
+  proxyFetch: ProxyFetch,
+  timeoutMs = 5_000,
+): Promise<IpifyProbeResult> {
+  try {
     const startedAt = performance.now();
 
-    try {
-      const response = await fetch(targetUrl, {
-        agent,
-        method: 'HEAD',
-        signal: AbortSignal.timeout(timeoutMs),
-      });
+    const response = await proxyFetch('https://api64.ipify.org?format=json', {
+      signal: AbortSignal.timeout(timeoutMs),
+    });
 
-      if (response.ok) {
-        successes += 1;
-        latencies.push(Math.round(performance.now() - startedAt));
-      }
-    } catch {
-      // Keep probing; failure contributes to success rate.
+    if (response.status !== 200) {
+      return { ok: false, ip: '', ping: 0, error: `HTTP ${response.status}` };
     }
-  }
 
-  if (successes === 0) {
-    return null;
-  }
-
-  return {
-    medianPing: calculateMedian(latencies),
-    p95Ping: calculateP95(latencies),
-    successRate: calculateSuccessRate(successes, attempts),
-    attempts,
-  };
-}
-
-export async function measureAdaptiveSpeed(
-  agent: Agent,
-  timeoutMs: number,
-  sampleSizes: readonly number[] = SPEED_TEST_SAMPLE_SIZES,
-): Promise<number> {
-  const measurements: number[] = [];
-
-  for (const bytes of sampleSizes) {
-    const startedAt = performance.now();
-
+    const text = await response.text();
+    let data: Record<string, unknown>;
     try {
-      const response = await fetch(buildSpeedTestUrl(bytes), {
-        agent,
-        signal: AbortSignal.timeout(timeoutMs),
-      });
-
-      if (!response.ok) {
-        continue;
-      }
-
-      const buffer = await response.arrayBuffer();
-      const throughput = calculateThroughputMbps(buffer.byteLength, performance.now() - startedAt);
-
-      if (throughput > 0) {
-        measurements.push(throughput);
-      }
+      data = JSON.parse(text) as Record<string, unknown>;
     } catch {
-      // Try the next sample size.
+      return { ok: false, ip: '', ping: 0, error: 'Resposta não é JSON válido' };
     }
-  }
 
-  if (measurements.length === 0) {
-    return 0;
-  }
+    if (!data.ip || typeof data.ip !== 'string') {
+      return { ok: false, ip: '', ping: 0, error: 'JSON sem campo ip' };
+    }
 
-  return Math.max(...measurements);
+    const ping = Math.round(performance.now() - startedAt);
+    return { ok: true, ip: data.ip, ping };
+  } catch (e) {
+    return { ok: false, ip: '', ping: 0, error: (e as Error).message };
+  }
 }

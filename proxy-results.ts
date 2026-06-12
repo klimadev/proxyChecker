@@ -18,7 +18,7 @@ export interface ScoredProxyResult extends ProxyResult {
 }
 
 export function scoreProxyResult(result: ProxyResult): ScoredProxyResult {
-  const performance = normalizeProxyPerformance({ ping: result.ping, mbps: result.mbps });
+  const performance = normalizeProxyPerformance({ ping: result.ping });
 
   return {
     ...result,

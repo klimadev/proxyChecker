@@ -31,14 +31,3 @@ export function calculateSuccessRate(successes: number, attempts: number): numbe
 
   return Number((successes / attempts).toFixed(3));
 }
-
-export function calculateThroughputMbps(bytesDownloaded: number, durationMs: number): number {
-  if (durationMs <= 0 || bytesDownloaded <= 0) {
-    return 0;
-  }
-
-  const megabits = (bytesDownloaded * 8) / 1_000_000;
-  const seconds = durationMs / 1000;
-
-  return Number((megabits / seconds).toFixed(2));
-}
