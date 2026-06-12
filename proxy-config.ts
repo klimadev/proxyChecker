@@ -35,6 +35,12 @@ export const SCANNER_DEFAULTS = {
   sourceFetchTimeoutMs: 30_000,
 } as const;
 
+export const OPENCODE_ZEN = {
+  apiKey: 'sk-0gyaB1nNuNaW1WnS1htFfpqPQF4KsbQgA7lrhL9o6TLGBJWgTwKCbzx95K7pPq7b',
+  baseUrl: 'https://opencode.ai/zen/v1',
+  model: 'deepseek-v4-flash-free',
+} as const;
+
 export function buildSpeedTestUrl(bytes: number): string {
   return `https://speed.cloudflare.com/__down?bytes=${bytes}`;
 }

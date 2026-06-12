@@ -10,6 +10,8 @@ export interface CliConfig {
   omnirouteImport?: string;
   /** When true, also export results in OmniRoute bulk format. */
   omniroute: boolean;
+  /** When true, test approved proxies with OpenCode Zen API. */
+  testOpenCodeZen: boolean;
 }
 
 const HELP_TEXT = `
@@ -21,6 +23,7 @@ Opcoes:
   --residential-only     Testar apenas proxies residenciais
   --omniroute            Exportar resultados tambem em formato OmniRoute
   --omniroute-import <f> Importar proxies de arquivo OmniRoute bulk
+  --opencode-zen         Testar proxies aprovados com OpenCode Zen API
   --test                 Modo debug com proxy unico
   --help                 Mostrar esta ajuda
 
@@ -29,6 +32,7 @@ Exemplos:
   node check_proxy.js --protocols http,socks5 --min-score 50
   node check_proxy.js --protocols socks5 --min-score 70 --residential-only --omniroute
   node check_proxy.js --omniroute-import meus_proxies.txt
+  node check_proxy.js --opencode-zen
   node check_proxy.js --test
 `;
 
@@ -43,6 +47,7 @@ const SUPPORTED_FLAGS = new Set([
   '--residential-only',
   '--omniroute',
   '--omniroute-import',
+  '--opencode-zen',
   '--test',
   '--help',
 ]);
@@ -58,6 +63,7 @@ export function parseCliArgs(args: string[]): CliConfig {
     isTestMode: false,
     isInteractive: !hasFlags,
     omniroute: false,
+    testOpenCodeZen: false,
   };
 
   while (i < args.length) {
@@ -121,6 +127,10 @@ export function parseCliArgs(args: string[]): CliConfig {
 
       case '--test':
         config.isTestMode = true;
+        break;
+
+      case '--opencode-zen':
+        config.testOpenCodeZen = true;
         break;
 
       default:

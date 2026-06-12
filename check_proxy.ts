@@ -1,8 +1,8 @@
 import { readFile } from 'node:fs/promises';
-import { SCANNER_DEFAULTS, PROTOCOLS } from './proxy-config.js';
+import { OPENCODE_ZEN, SCANNER_DEFAULTS, PROTOCOLS } from './proxy-config.js';
 import { parseCliArgs } from './proxy-cli.js';
 import { runWizard } from './proxy-wizard.js';
-import { fetchProxySources, loadISPCache, saveISPCache, sortProxiesByHistory, testProxy } from './proxy-scanner.js';
+import { createConnector, fetchProxySources, loadISPCache, saveISPCache, sortProxiesByHistory, testProxy } from './proxy-scanner.js';
 import { persistProxyResults, readProxyResults } from './proxy-storage.js';
 import { scoreProxyResult, compareProxyResults, type ProxyResult, type ScoredProxyResult } from './proxy-results.js';
 import { parseOmniRouteBulk, formatAsOmniRouteBulk } from './proxy-omniroute.js';
@@ -66,7 +66,8 @@ async function main() {
     const scoreInfo = cfg.minScore > 0 ? `, score >= ${cfg.minScore}` : '';
     const resInfo = cfg.residentialOnly ? ', apenas residenciais' : '';
     const omniInfo = cfg.omniroute ? ', com OmniRoute' : '';
-    console.log(`📋 Filtros: ${protocolInfo}${scoreInfo}${resInfo}${omniInfo}`);
+    const zenInfo = cfg.testOpenCodeZen ? ', + OpenCode Zen' : '';
+    console.log(`📋 Filtros: ${protocolInfo}${scoreInfo}${resInfo}${omniInfo}${zenInfo}`);
   }
 
   // ── Load ISP cache from disk ──
@@ -216,6 +217,11 @@ async function main() {
       if (cfg.omniroute) {
         await exportOmniRoute(saved);
       }
+
+      // ── OpenCode Zen test ──
+      if (cfg.testOpenCodeZen) {
+        await testProxiesWithOpenCodeZen(saved);
+      }
     }
   }
 
@@ -262,6 +268,82 @@ async function exportOmniRoute(results: ScoredProxyResult[]): Promise<void> {
     console.log(`📄 OmniRoute exportado em '${omniPath}'.`);
   } catch (e) {
     console.error(`❌ Erro ao exportar OmniRoute: ${(e as Error).message}`);
+  }
+}
+
+// ── OpenCode Zen Test ──────────────────────────────────────────────────────────
+
+interface OpenCodeZenResult {
+  proxy: string;
+  ok: boolean;
+  pingMs: number;
+  error?: string;
+}
+
+/**
+ * Test each approved proxy by making a single chat-completion call through it
+ * to the OpenCode Zen API (OpenAI-compatible endpoint).
+ *
+ * Reports success/failure per proxy and a summary line.
+ */
+async function testProxiesWithOpenCodeZen(proxies: ScoredProxyResult[]): Promise<void> {
+  console.log('\n🔍 Testando proxies com OpenCode Zen...');
+
+  const results: OpenCodeZenResult[] = [];
+
+  for (const scored of proxies) {
+    const connector = createConnector(scored.proxy);
+    if (!connector) {
+      results.push({ proxy: scored.proxy, ok: false, pingMs: 0, error: 'connector' });
+      continue;
+    }
+
+    const testPayload = JSON.stringify({
+      model: OPENCODE_ZEN.model,
+      messages: [{ role: 'user', content: '.' }],
+      max_tokens: 1,
+    });
+
+    try {
+      const startedAt = performance.now();
+      const response = await connector.fetch(
+        `${OPENCODE_ZEN.baseUrl}/chat/completions`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${OPENCODE_ZEN.apiKey}`,
+          },
+          body: testPayload,
+          signal: AbortSignal.timeout(15_000),
+        },
+      );
+      const elapsed = Math.round(performance.now() - startedAt);
+
+      const ok = response.ok;
+      results.push({ proxy: scored.proxy, ok, pingMs: elapsed });
+
+      if (ok) {
+        console.log(`  ✅ ${scored.proxy} — OpenCode Zen OK (${elapsed}ms)`);
+      } else {
+        console.log(`  ❌ ${scored.proxy} — HTTP ${response.status} (${elapsed}ms)`);
+      }
+    } catch (err) {
+      results.push({ proxy: scored.proxy, ok: false, pingMs: 0, error: (err as Error).message });
+      console.log(`  ❌ ${scored.proxy} — falha: ${(err as Error).message}`);
+    } finally {
+      connector.close();
+    }
+  }
+
+  const passed = results.filter(r => r.ok).length;
+  console.log(`\n📊 OpenCode Zen: ${passed}/${results.length} proxies funcionaram`);
+
+  if (passed > 0) {
+    const best = results
+      .filter(r => r.ok)
+      .sort((a, b) => a.pingMs - b.pingMs)[0];
+    console.log(`⚡ Mais rápido: ${best.pingMs}ms (${best.proxy})`);
   }
 }
 

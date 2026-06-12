@@ -33,7 +33,7 @@ test('CLOUD_PROVIDERS has well-known names', () => {
 });
 
 test('SCANNER_DEFAULTS has expected defaults', () => {
-  assert.equal(SCANNER_DEFAULTS.concurrency, 50);
+  assert.equal(SCANNER_DEFAULTS.concurrency, 200);
   assert.equal(SCANNER_DEFAULTS.pingTimeoutMs, 3000);
 });
 

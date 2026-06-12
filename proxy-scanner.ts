@@ -60,14 +60,21 @@ function socksFetch(
   const mod = parsed.protocol === 'https:' ? https : http;
 
   return new Promise((resolve, reject) => {
+    const headers = { ...(init?.headers as Record<string, string> || {}) };
+    let bodyData: Buffer | undefined;
+
+    if (init?.body) {
+      bodyData = Buffer.from(init.body as string);
+      headers['Content-Length'] = String(bodyData.length);
+    }
+
     const req = mod.request(
       parsed,
       {
         agent,
         method: init?.method || 'GET',
         signal: init?.signal as AbortSignal | undefined,
-        headers: init?.headers as Record<string, string> | undefined,
-        // follow redirects by default (like fetch does)
+        headers,
         rejectUnauthorized: false,
       },
       (res) => {
@@ -75,19 +82,18 @@ function socksFetch(
         res.on('data', (chunk: Buffer) => chunks.push(chunk));
         res.on('end', () => {
           const body = Buffer.concat(chunks);
-          const headers = new Headers();
+          const hdrs = new Headers();
           if (res.headers) {
             for (const [k, v] of Object.entries(res.headers)) {
-              if (v) headers.set(k, Array.isArray(v) ? v.join(', ') : v);
+              if (v) hdrs.set(k, Array.isArray(v) ? v.join(', ') : v);
             }
           }
-          // Minimal Response-compatible object
           resolve({
             ok: res.statusCode !== undefined && res.statusCode >= 200 && res.statusCode < 300,
             status: res.statusCode ?? 0,
             statusText: res.statusMessage ?? '',
-            headers,
-            body: null as unknown as ReadableStream, // not used by callers
+            headers: hdrs,
+            body: null as unknown as ReadableStream,
             bodyUsed: false,
             redirected: false,
             type: 'basic' as ResponseType,
@@ -104,8 +110,6 @@ function socksFetch(
     );
 
     req.on('error', (err) => {
-      // Map ECONNRESET / ETIMEDOUT / socket hangup into an AbortError-like
-      // so the caller's AbortSignal timeout logic treats it consistently.
       if ((err as NodeJS.ErrnoException).code === 'ECONNRESET' ||
           (err as NodeJS.ErrnoException).code === 'ETIMEDOUT' ||
           (err as NodeJS.ErrnoException).code === 'ECONNREFUSED') {
@@ -116,6 +120,9 @@ function socksFetch(
       }
     });
 
+    if (bodyData) {
+      req.write(bodyData);
+    }
     req.end();
   });
 }

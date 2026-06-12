@@ -6,6 +6,7 @@ export interface WizardResult {
   minScore: number;
   residentialOnly: boolean;
   omniroute: boolean;
+  testOpenCodeZen: boolean;
 }
 
 export async function runWizard(): Promise<WizardResult> {
@@ -50,16 +51,23 @@ export async function runWizard(): Promise<WizardResult> {
     initialValue: false,
   });
 
+  // ── Step 5: OpenCode Zen test ──────────────────────────────────────────────
+  const testOpenCodeZen = await p.confirm({
+    message: 'Testar proxies com OpenCode Zen? (verifica se funcionam com a API)',
+    initialValue: false,
+  });
+
   // ── Summary ─────────────────────────────────────────────────────────────────
   p.note(
-    `Protocolos:     ${protocolValues.join(', ')}\n` +
-    `Score mínimo:   ${minScore}\n` +
-    `Residenciais?   ${residentialOnly ? 'Sim' : 'Não'}\n` +
-    `OmniRoute?      ${omniroute ? 'Sim' : 'Não'}`,
+    `Protocolos:       ${protocolValues.join(', ')}\n` +
+    `Score mínimo:     ${minScore}\n` +
+    `Residenciais?     ${residentialOnly ? 'Sim' : 'Não'}\n` +
+    `OmniRoute?        ${omniroute ? 'Sim' : 'Não'}\n` +
+    `Testar OpenCode Zen? ${testOpenCodeZen ? 'Sim' : 'Não'}`,
     'Resumo',
   );
 
   p.outro('Iniciando scan...');
 
-  return { protocols: protocolValues, minScore, residentialOnly, omniroute };
+  return { protocols: protocolValues, minScore, residentialOnly, omniroute, testOpenCodeZen };
 }
