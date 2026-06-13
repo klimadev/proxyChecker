@@ -280,22 +280,23 @@ interface OpenCodeZenResult {
   error?: string;
 }
 
+/** Concurrency for OpenCode Zen API testing (conservative — external API rate limits). */
+const OPENCODE_ZEN_CONCURRENCY = 20;
+
 /**
  * Test each approved proxy by making a single chat-completion call through it
  * to the OpenCode Zen API (OpenAI-compatible endpoint).
  *
  * Reports success/failure per proxy and a summary line.
+ * Uses the same worker-pool pattern as the main scanner for parallel throughput.
  */
 async function testProxiesWithOpenCodeZen(proxies: ScoredProxyResult[]): Promise<void> {
-  console.log('\n🔍 Testando proxies com OpenCode Zen...');
+  console.log('\n🔍 Testando proxies com OpenCode Zen (concorrência: ${OPENCODE_ZEN_CONCURRENCY})...');
 
-  const results: OpenCodeZenResult[] = [];
-
-  for (const scored of proxies) {
+  const testOne = async (scored: ScoredProxyResult): Promise<OpenCodeZenResult> => {
     const connector = createConnector(scored.proxy);
     if (!connector) {
-      results.push({ proxy: scored.proxy, ok: false, pingMs: 0, error: 'connector' });
-      continue;
+      return { proxy: scored.proxy, ok: false, pingMs: 0, error: 'connector' };
     }
 
     const testPayload = JSON.stringify({
@@ -319,22 +320,24 @@ async function testProxiesWithOpenCodeZen(proxies: ScoredProxyResult[]): Promise
         },
       );
       const elapsed = Math.round(performance.now() - startedAt);
-
       const ok = response.ok;
-      results.push({ proxy: scored.proxy, ok, pingMs: elapsed });
 
       if (ok) {
         console.log(`  ✅ ${scored.proxy} — OpenCode Zen OK (${elapsed}ms)`);
       } else {
         console.log(`  ❌ ${scored.proxy} — HTTP ${response.status} (${elapsed}ms)`);
       }
+
+      return { proxy: scored.proxy, ok, pingMs: elapsed };
     } catch (err) {
-      results.push({ proxy: scored.proxy, ok: false, pingMs: 0, error: (err as Error).message });
       console.log(`  ❌ ${scored.proxy} — falha: ${(err as Error).message}`);
+      return { proxy: scored.proxy, ok: false, pingMs: 0, error: (err as Error).message };
     } finally {
       connector.close();
     }
-  }
+  };
+
+  const results = await workerPool(proxies, testOne, OPENCODE_ZEN_CONCURRENCY);
 
   const passed = results.filter(r => r.ok).length;
   console.log(`\n📊 OpenCode Zen: ${passed}/${results.length} proxies funcionaram`);
