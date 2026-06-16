@@ -213,14 +213,19 @@ async function main() {
 
       console.log(`\n💾 ${results.length} proxies salvas em '${outputFile}'.`);
 
-      // ── OmniRoute export ──
-      if (cfg.omniroute) {
-        await exportOmniRoute(saved);
+      // ── OpenCode Zen test (antes do OmniRoute, para filtrar export) ──
+      let proxiesToExport = saved;
+
+      if (cfg.testOpenCodeZen) {
+        proxiesToExport = await testProxiesWithOpenCodeZen(saved);
       }
 
-      // ── OpenCode Zen test ──
-      if (cfg.testOpenCodeZen) {
-        await testProxiesWithOpenCodeZen(saved);
+      // ── OmniRoute export (só OpenCode-verified se testado) ──
+      if (cfg.omniroute) {
+        await exportOmniRoute(proxiesToExport);
+        if (cfg.testOpenCodeZen) {
+          console.log(`🔒 OmniRoute contém apenas ${proxiesToExport.length} proxies verificadas com OpenCode Zen`);
+        }
       }
     }
   }
@@ -290,11 +295,11 @@ const OPENCODE_ZEN_CONCURRENCY = 20;
  * Reports success/failure per proxy and a summary line.
  * Uses the same worker-pool pattern as the main scanner for parallel throughput.
  */
-async function testProxiesWithOpenCodeZen(proxies: ScoredProxyResult[]): Promise<void> {
+async function testProxiesWithOpenCodeZen(proxies: ScoredProxyResult[]): Promise<ScoredProxyResult[]> {
   console.log('\n🔍 Testando proxies com OpenCode Zen (concorrência: ${OPENCODE_ZEN_CONCURRENCY})...');
 
   const testOne = async (scored: ScoredProxyResult): Promise<OpenCodeZenResult> => {
-    const connector = createConnector(scored.proxy);
+    const connector = createConnector(scored.proxy, true); // valida TLS certificado
     if (!connector) {
       return { proxy: scored.proxy, ok: false, pingMs: 0, error: 'connector' };
     }
@@ -339,15 +344,16 @@ async function testProxiesWithOpenCodeZen(proxies: ScoredProxyResult[]): Promise
 
   const results = await workerPool(proxies, testOne, OPENCODE_ZEN_CONCURRENCY);
 
-  const passed = results.filter(r => r.ok).length;
-  console.log(`\n📊 OpenCode Zen: ${passed}/${results.length} proxies funcionaram`);
+  const passed = results.filter(r => r.ok);
+  console.log(`\n📊 OpenCode Zen: ${passed.length}/${results.length} proxies funcionaram`);
 
-  if (passed > 0) {
-    const best = results
-      .filter(r => r.ok)
-      .sort((a, b) => a.pingMs - b.pingMs)[0];
+  if (passed.length > 0) {
+    const best = passed.sort((a, b) => a.pingMs - b.pingMs)[0];
     console.log(`⚡ Mais rápido: ${best.pingMs}ms (${best.proxy})`);
   }
+
+  // Return only proxies that passed the OpenCode Zen test
+  return proxies.filter((_, i) => results[i]?.ok);
 }
 
 main();

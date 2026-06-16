@@ -55,6 +55,7 @@ function socksFetch(
   url: string | URL,
   agent: http.Agent,
   init?: RequestInit,
+  rejectUnauthorized = false,
 ): Promise<Response> {
   const parsed = new URL(url);
   const mod = parsed.protocol === 'https:' ? https : http;
@@ -75,7 +76,7 @@ function socksFetch(
         method: init?.method || 'GET',
         signal: init?.signal as AbortSignal | undefined,
         headers,
-        rejectUnauthorized: false,
+        rejectUnauthorized,
       },
       (res) => {
         const chunks: Buffer[] = [];
@@ -155,13 +156,13 @@ interface ProxyConnector {
  * hang the pool forever — `AbortSignal.timeout` alone is insufficient for
  * SOCKS (the handshake can stall past the signal deadline).
  */
-export function createConnector(proxyUrl: string): ProxyConnector | null {
+export function createConnector(proxyUrl: string, rejectUnauthorized = false): ProxyConnector | null {
   const timeout = SCANNER_DEFAULTS.pingTimeoutMs;
 
   if (proxyUrl.startsWith('socks')) {
     const agent = new SocksProxyAgent(proxyUrl, { timeout });
     return {
-      fetch: (url, init) => socksFetch(url, agent, init),
+      fetch: (url, init) => socksFetch(url, agent, init, rejectUnauthorized),
       close: () => agent.destroy(),
     };
   }
