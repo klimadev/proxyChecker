@@ -49,7 +49,7 @@ export interface TestProxyOptions {
 // `https.request` which correctly route through an `http.Agent`.
 //
 // This helper wraps that into a minimal Response-compatible object so callers
-// (e.g. probeViaIpify) don't need to know the transport details.
+// (e.g. probeViaIpApi) don't need to know the transport details.
 
 function socksFetch(
   url: string | URL,

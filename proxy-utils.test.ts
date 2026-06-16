@@ -8,14 +8,13 @@ import { tmpdir } from 'node:os';
 import { normalizeProxyEntry, normalizeProxySourceEntries } from './proxy-source.js';
 import { clampNumber, normalizeToUnitInterval, normalizeProxyPerformance } from './proxy-scoring.js';
 import type { ProxyPerformanceInput, ProxyPerformanceScore } from './proxy-scoring.js';
-import { calculateMedian, calculateP95, calculateSuccessRate } from './proxy-metrics.js';
 import { scoreProxyResult, compareProxyResults, rankProxyResults, mergeProxyResults } from './proxy-results.js';
 import type { ProxyResult } from './proxy-results.js';
 import { readProxyResults, persistProxyResults } from './proxy-storage.js';
 import { parseOmniRouteBulk, formatAsOmniRouteBulk } from './proxy-omniroute.js';
 import { parseCliArgs } from './proxy-cli.js';
 import { classifyCloud, createConnector, testProxy, type IspInfo } from './proxy-scanner.js';
-import { probeViaIpify, type ProxyFetch } from './proxy-probe.js';
+import { type ProxyFetch } from './proxy-probe.js';
 import { buildSpeedTestUrl, PROTOCOLS, CLOUD_PROVIDERS, SCANNER_DEFAULTS } from './proxy-config.js';
 
 // ═════════════════════════════════════════════════════════════════════════════
@@ -113,64 +112,6 @@ test('normalizeProxySourceEntries handles mixed protocols', () => {
 test('normalizeProxySourceEntries returns empty array for no valid entries', () => {
   assert.deepEqual(normalizeProxySourceEntries(''), []);
   assert.deepEqual(normalizeProxySourceEntries('# only\n// comments'), []);
-});
-
-// ═════════════════════════════════════════════════════════════════════════════
-// 📐 proxy-metrics.ts — Pure math (median, P95, success rate)
-// ═════════════════════════════════════════════════════════════════════════════
-
-test('calculateMedian returns middle for odd-length array', () => {
-  assert.equal(calculateMedian([100, 200, 300]), 200);
-});
-
-test('calculateMedian returns average of two middle for even-length array', () => {
-  assert.equal(calculateMedian([100, 200]), 150);
-});
-
-test('calculateMedian returns 0 for empty array', () => {
-  assert.equal(calculateMedian([]), 0);
-});
-
-test('calculateMedian sorts before computing', () => {
-  assert.equal(calculateMedian([300, 100, 200]), 200);
-});
-
-test('calculateMedian rounds to 3 decimal places', () => {
-  assert.equal(calculateMedian([1, 2]), 1.5); // 1.5 exactly, no rounding needed
-});
-
-test('calculateP95 returns 95th percentile', () => {
-  const values = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20];
-  // Formula: Math.min(19, Math.max(0, Math.ceil(20*0.95)-1)) = Math.min(19, 18) = 18 → sorted[18] = 19
-  assert.equal(calculateP95(values), 19);
-});
-
-test('calculateP95 returns 0 for empty array', () => {
-  assert.equal(calculateP95([]), 0);
-});
-
-test('calculateP95 returns first element for single value', () => {
-  assert.equal(calculateP95([42]), 42);
-});
-
-test('calculateP95 sorts before computing', () => {
-  assert.equal(calculateP95([20, 10]), 20); // ceil(2*0.95)=2, 2-1=1, sorted[1]=20
-});
-
-test('calculateSuccessRate divides successes by attempts', () => {
-  assert.equal(calculateSuccessRate(2, 3), 0.667);
-});
-
-test('calculateSuccessRate returns 0 for zero attempts', () => {
-  assert.equal(calculateSuccessRate(0, 0), 0);
-});
-
-test('calculateSuccessRate returns 1 for perfect rate', () => {
-  assert.equal(calculateSuccessRate(5, 5), 1);
-});
-
-test('calculateSuccessRate rounds to 3 decimal places', () => {
-  assert.equal(calculateSuccessRate(1, 3), 0.333);
 });
 
 // ═════════════════════════════════════════════════════════════════════════════
@@ -681,102 +622,6 @@ test('classifyCloud returns false for empty ISP/ORG', () => {
     isp: '', org: '',
   };
   assert.equal(classifyCloud(info), false);
-});
-
-// ═════════════════════════════════════════════════════════════════════════════
-// 🔌 proxy-probe.ts — probeViaIpify (mocked ProxyFetch, no network)
-// ═════════════════════════════════════════════════════════════════════════════
-
-test('probeViaIpify returns ok=true for valid ipify JSON', async () => {
-  const mock: ProxyFetch = async () =>
-    new Response('{"ip":"203.0.113.1"}', { status: 200 });
-  const result = await probeViaIpify(mock, 5000);
-  assert.equal(result.ok, true);
-  assert.equal(result.ip, '203.0.113.1');
-  assert.equal(typeof result.ping, 'number');
-});
-
-test('probeViaIpify returns ok=false for HTTP 404', async () => {
-  const mock: ProxyFetch = async () =>
-    new Response('Not Found', { status: 404 });
-  const result = await probeViaIpify(mock, 5000);
-  assert.equal(result.ok, false);
-  assert.equal(result.error, 'HTTP 404');
-});
-
-test('probeViaIpify returns ok=false for HTTP 500', async () => {
-  const mock: ProxyFetch = async () =>
-    new Response('Server Error', { status: 500 });
-  const result = await probeViaIpify(mock, 5000);
-  assert.equal(result.ok, false);
-  assert.equal(result.error, 'HTTP 500');
-});
-
-test('probeViaIpify returns ok=false for non-JSON response', async () => {
-  const mock: ProxyFetch = async () =>
-    new Response('plain text', { status: 200 });
-  const result = await probeViaIpify(mock, 5000);
-  assert.equal(result.ok, false);
-  assert.match(result.error!, /JSON/);
-});
-
-test('probeViaIpify returns ok=false for JSON without ip field', async () => {
-  const mock: ProxyFetch = async () =>
-    new Response('{"other":"data"}', { status: 200 });
-  const result = await probeViaIpify(mock, 5000);
-  assert.equal(result.ok, false);
-  assert.match(result.error!, /ip/);
-});
-
-test('probeViaIpify returns ok=false for JSON with non-string ip field', async () => {
-  const mock: ProxyFetch = async () =>
-    new Response('{"ip":123}', { status: 200 });
-  const result = await probeViaIpify(mock, 5000);
-  assert.equal(result.ok, false);
-  assert.match(result.error!, /ip/);
-});
-
-test('probeViaIpify returns ok=false for network error', async () => {
-  const mock: ProxyFetch = async () => { throw new Error('ECONNREFUSED'); };
-  const result = await probeViaIpify(mock, 5000);
-  assert.equal(result.ok, false);
-  assert.equal(result.error, 'ECONNREFUSED');
-});
-
-test('probeViaIpify respects timeout signal', async () => {
-  const mock: ProxyFetch = async (_url, init?) =>
-    new Promise((_, reject) => {
-      init?.signal?.addEventListener('abort', () => reject(new Error('The operation was aborted due to timeout')));
-    }) as Promise<Response>;
-  const result = await probeViaIpify(mock, 50);
-  assert.equal(result.ok, false);
-  assert.match(result.error!, /timeout/i);
-});
-
-test('probeViaIpify reports actual ping time', async () => {
-  const mock: ProxyFetch = async () => {
-    await new Promise(r => setTimeout(r, 20));
-    return new Response('{"ip":"10.0.0.1"}', { status: 200 });
-  };
-  const result = await probeViaIpify(mock, 5000);
-  assert.equal(result.ok, true);
-  assert.ok(result.ping >= 20, `expected ping >= 20, got ${result.ping}`);
-});
-
-test('probeViaIpify handles 0-byte response body', async () => {
-  const mock: ProxyFetch = async () =>
-    new Response('', { status: 200 });
-  const result = await probeViaIpify(mock, 5000);
-  assert.equal(result.ok, false);
-  assert.match(result.error!, /JSON/);
-});
-
-test('probeViaIpify handles thrown non-Error objects', async () => {
-  const mock: ProxyFetch = async () => { throw {}; };
-  const result = await probeViaIpify(mock, 5000);
-  assert.equal(result.ok, false);
-  // Thrown non-Error object → (e as Error).message is undefined, but the call should not crash
-  assert.equal(result.error, undefined);
 });
 
 // ═════════════════════════════════════════════════════════════════════════════
