@@ -1,0 +1,87 @@
+{
+  "version": "1.0.0",
+  "lastScanned": 1782194605193,
+  "projectRoot": "/root/proxyChecker",
+  "techStack": {
+    "languages": [
+      {
+        "name": "JavaScript/TypeScript",
+        "version": null,
+        "confidence": "high",
+        "markers": [
+          "package.json"
+        ]
+      },
+      {
+        "name": "TypeScript",
+        "version": null,
+        "confidence": "high",
+        "markers": [
+          "tsconfig.json"
+        ]
+      }
+    ],
+    "frameworks": [],
+    "packageManager": "pnpm",
+    "runtime": null
+  },
+  "build": {
+    "buildCommand": "pnpm build",
+    "testCommand": "pnpm test",
+    "lintCommand": null,
+    "devCommand": null,
+    "scripts": {
+      "build": "tsup check_proxy.ts --clean --format esm --target node22",
+      "test": "tsx --test proxy-utils.test.ts",
+      "check_proxy": "pnpm build && node ./dist/check_proxy.js",
+      "check_proxy_residencial": "pnpm build && node ./dist/check_proxy.js --residential-only"
+    }
+  },
+  "conventions": {
+    "namingStyle": null,
+    "importStyle": null,
+    "testPattern": null,
+    "fileOrganization": null
+  },
+  "structure": {
+    "isMonorepo": true,
+    "workspaces": [],
+    "mainDirectories": [],
+    "gitBranches": {
+      "defaultBranch": "master",
+      "branchingStrategy": null
+    }
+  },
+  "customNotes": [],
+  "directoryMap": {
+    "TEST": {
+      "path": "TEST",
+      "purpose": "Test files",
+      "fileCount": 1,
+      "lastAccessed": 1782194605123,
+      "keyFiles": [
+        "bons_proxies_residenciais.json"
+      ]
+    },
+    "dist": {
+      "path": "dist",
+      "purpose": "Distribution/build output",
+      "fileCount": 1,
+      "lastAccessed": 1782194605127,
+      "keyFiles": [
+        "check_proxy.js"
+      ]
+    },
+    "ls": {
+      "path": "ls",
+      "purpose": null,
+      "fileCount": 1,
+      "lastAccessed": 1782194605128,
+      "keyFiles": [
+        "_update-notifier-last-checked"
+      ]
+    }
+  },
+  "hotPaths": [],
+  "userDirectives": []
+}

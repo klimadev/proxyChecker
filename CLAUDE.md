@@ -21,12 +21,19 @@ npm run check_proxy
 # Run residential-only scanner (backward-compat alias for --residential-only)
 npm run check_proxy_residencial
 
-# Test a single proxy in CLI mode
+# Test mode — fetches CDN, samples 30 proxies, must return ≥3
 node ./dist/check_proxy.js --test
+
+# Test mode with debug logging
+node ./dist/check_proxy.js --test --debug
 
 # Headless mode with filters (skips wizard)
 node ./dist/check_proxy.js --protocols http,socks5 --min-score 50
 node ./dist/check_proxy.js --protocols socks5 --min-score 70 --residential-only
+
+# Debug flag (verbose per-step logging, available in any mode)
+node ./dist/check_proxy.js --protocols http --debug
+node ./dist/check_proxy.js --test --debug
 
 # OmniRoute import/export
 node ./dist/check_proxy.js --omniroute-import meu_arquivo.txt --min-score 30

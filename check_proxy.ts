@@ -8,7 +8,7 @@ import { scoreProxyResult, compareProxyResults, type ProxyResult, type ScoredPro
 import { parseOmniRouteBulk, formatAsOmniRouteBulk } from './proxy-omniroute.js';
 
 // ── Config ──
-const TEST_TARGET_PROXY = 'socks5://104.248.197.67:1080';
+const TEST_SAMPLE_SIZE = 30;
 const DEFAULT_CONCURRENCY = 200;
 
 const args = process.argv.slice(2);
@@ -59,44 +59,46 @@ async function main() {
     ? 'TEST/bons_proxies_residenciais.json'
     : 'bons_proxies.json';
 
-  console.log(cfg.isTestMode ? '🧪 MODO DE TESTE ÚNICO' : '🌍 MODO SCAN GLOBAL');
+  console.log(cfg.isTestMode ? '🧪 MODO DE TESTE' : '🌍 MODO SCAN GLOBAL');
 
-  if (!cfg.isTestMode) {
-    const protocolInfo = cfg.protocols.join(', ');
-    const scoreInfo = cfg.minScore > 0 ? `, score >= ${cfg.minScore}` : '';
-    const resInfo = cfg.residentialOnly ? ', apenas residenciais' : '';
-    const omniInfo = cfg.omniroute ? ', com OmniRoute' : '';
-    const zenInfo = cfg.testOpenCodeZen ? ', + OpenCode Zen' : '';
-    console.log(`📋 Filtros: ${protocolInfo}${scoreInfo}${resInfo}${omniInfo}${zenInfo}`);
-  }
+  const protocolInfo = cfg.protocols.join(', ');
+  const scoreInfo = cfg.minScore > 0 ? `, score >= ${cfg.minScore}` : '';
+  const resInfo = cfg.residentialOnly ? ', apenas residenciais' : '';
+  const omniInfo = cfg.omniroute ? ', com OmniRoute' : '';
+  const zenInfo = cfg.testOpenCodeZen ? ', + OpenCode Zen' : '';
+  const debugInfo = cfg.isDebug ? ', debug' : '';
+  console.log(`📋 Filtros: ${protocolInfo}${scoreInfo}${resInfo}${omniInfo}${zenInfo}${debugInfo}`);
+
+  if (cfg.isDebug) console.log('🔍 Debug:', JSON.stringify(cfg, null, 2));
 
   // ── Load ISP cache from disk ──
   await loadISPCache();
 
-  const proxiesToTest: string[] = cfg.isTestMode
-    ? [TEST_TARGET_PROXY]
-    : await loadProxies(cfg.omnirouteImport);
+  let proxiesToTest: string[] = await loadProxies(cfg.omnirouteImport);
 
-  if (!proxiesToTest.length && !cfg.isTestMode) return;
+  if (!proxiesToTest.length) return;
+
+  if (cfg.isTestMode && proxiesToTest.length > TEST_SAMPLE_SIZE) {
+    if (cfg.isDebug) console.log(`🔍 Debug: amostrando ${TEST_SAMPLE_SIZE} de ${proxiesToTest.length} proxies`);
+    proxiesToTest = proxiesToTest.slice(0, TEST_SAMPLE_SIZE);
+  }
 
   const acceptedProtocols = new Set(cfg.protocols);
 
-  // ── Protocol breakdown (global mode) ──
-  if (!cfg.isTestMode) {
-    const protoCount = new Map<string, number>();
-    for (const p of proxiesToTest) {
-      const scheme = (p.split('://')[0] || 'http').toLowerCase();
-      protoCount.set(scheme, (protoCount.get(scheme) || 0) + 1);
-    }
-    const breakdown = [...protoCount.entries()]
-      .sort((a, b) => b[1] - a[1])
-      .map(([p, c]) => `${p}:${c}`).join(', ');
-    console.log(`📊 Breakdown: ${breakdown}`);
+  // ── Protocol breakdown ──
+  const protoCount = new Map<string, number>();
+  for (const p of proxiesToTest) {
+    const scheme = (p.split('://')[0] || 'http').toLowerCase();
+    protoCount.set(scheme, (protoCount.get(scheme) || 0) + 1);
   }
+  const breakdown = [...protoCount.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .map(([p, c]) => `${p}:${c}`).join(', ');
+  console.log(`📊 Breakdown: ${breakdown}`);
 
   // ── Pre-filter by protocol (only test what user asked for) ──
   let orderedProxies = proxiesToTest;
-  if (!cfg.isTestMode && cfg.protocols.length < PROTOCOLS.length) {
+  if (cfg.protocols.length < PROTOCOLS.length) {
     orderedProxies = proxiesToTest.filter(p => {
       const s = (p.split('://')[0] || 'http').toLowerCase();
       return acceptedProtocols.has(s as any);
@@ -104,17 +106,17 @@ async function main() {
     console.log(`🔍 ${orderedProxies.length}/${proxiesToTest.length} serão testados (filtro: ${cfg.protocols.join(',')})`);
   }
 
+  if (cfg.isDebug) console.log(`🔍 Debug: ${orderedProxies.length} proxies para testar`);
+
   // ── Prioritise: test historically good ISPs first ──
-  if (!cfg.isTestMode) {
-    try {
-      const history = await readProxyResults(outputFile);
-      orderedProxies = sortProxiesByHistory(orderedProxies, history);
-    } catch {
-      // No history yet → keep original order.
-    }
+  try {
+    const history = await readProxyResults(outputFile);
+    orderedProxies = sortProxiesByHistory(orderedProxies, history);
+  } catch {
+    // No history yet → keep original order.
   }
 
-  const concurrency = cfg.isTestMode ? 1 : DEFAULT_CONCURRENCY;
+  const concurrency = cfg.isTestMode ? 5 : DEFAULT_CONCURRENCY;
   const acceptedSet = acceptedProtocols;
 
   // ── Test harness ──
@@ -135,78 +137,57 @@ async function main() {
 
   let results: ScoredProxyResult[];
 
-  if (cfg.isTestMode) {
-    // ── Single-proxy test mode (verbose) ──
-    const result = await testOne(orderedProxies[0]);
-    if (result) {
-      const scored = scoreProxyResult(result);
-      if (scored.score >= cfg.minScore) {
-        results = [scored];
-        console.log('\n🎉 RELATÓRIO FINAL:');
-        console.log(`   Ping:    ${scored.ping}ms`);
-        console.log(`   Score:   ${scored.score}`);
-        console.log(`   Type:    ${scored.isCloud ? 'DATACENTER (Cloud)' : 'RESIDENCIAL'}`);
-        console.log(`   ISP:     ${scored.isp} (${scored.country})`);
-        console.log(`   Proxy:   ${scored.proxy}\n`);
-      } else {
-        console.log('\n⚠️  Proxy abaixo do score mínimo.\n');
-        results = [];
-      }
-    } else {
-      console.log('\n⚠️  Modo de teste concluído sem proxy válido.\n');
-      results = [];
+  // ── Scan: worker pool with progress ──
+  let testedCount = 0;
+  const progressTimer = setInterval(() => {
+    if (testedCount > 0 && !cfg.isTestMode) {
+      console.log(`⏳ ${testedCount}/${orderedProxies.length} verificados... (${cfg.protocols.join(',')}, score≥${cfg.minScore})`);
     }
-  } else {
-    // ── Bulk mode: high concurrency, muted logging ──
-    // We report only the "good" ones inline (cloud or high-scoring).
-    let testedCount = 0;
-    const progressTimer = setInterval(() => {
-      if (testedCount > 0) {
-        console.log(`⏳ ${testedCount}/${orderedProxies.length} verificados... (${cfg.protocols.join(',')}, score≥${cfg.minScore})`);
-      }
-    }, 4_000);
+  }, cfg.isTestMode ? 1_000 : 4_000);
 
-    const testOneWithProgress = (proxy: string): Promise<ProxyResult | null> =>
-      testOne(proxy).then(r => { testedCount++; return r; });
+  const testOneWithProgress = (proxy: string): Promise<ProxyResult | null> =>
+    testOne(proxy).then(r => { testedCount++; return r; });
 
-    const rawResults = await workerPool(orderedProxies, testOneWithProgress, concurrency);
-    clearInterval(progressTimer);
+  const rawResults = await workerPool(orderedProxies, testOneWithProgress, concurrency);
+  clearInterval(progressTimer);
 
-    results = rawResults
-      .filter((r): r is NonNullable<typeof r> => r != null)
-      .map(r => {
-        const scored = scoreProxyResult(r);
-        if (scored.score >= cfg.minScore) {
-          // Log only interesting results
-          if (scored.isCloud || scored.score > 50) logResult(scored);
-        }
-        return scored;
-      })
-      .filter(r => r.score >= cfg.minScore);
+  results = rawResults
+    .filter((r): r is NonNullable<typeof r> => r != null)
+    .map(r => {
+      const scored = scoreProxyResult(r);
+      logResult(scored);
+      return scored;
+    })
+    .filter(r => r.score >= cfg.minScore);
 
-    results.sort(compareProxyResults);
+  results.sort(compareProxyResults);
 
-    const probedCount = rawResults.filter(r => r != null).length;
-    console.log(`\n✅ ${proxiesToTest.length} carregados · ${rawResults.length} filtrados · ${probedCount} responderam · ${results.length} aprovados (score >= ${cfg.minScore})`);
-
-    if (results.length === 0 && probedCount > 0) {
-      console.log('\n⚠️  Nenhuma proxy aprovada. Sugestões:');
-      console.log('   · Tente --test para verificar conectividade com proxy específico');
-      console.log('   · Reduza --min-score (atual: ' + cfg.minScore + ')');
-      if (cfg.residentialOnly) console.log('   · Remova --residential-only para incluir datacenters');
-      console.log('   · Execute de novo — listas públicas de proxy mudam rapidamente');
-    }
+  if (cfg.isDebug) {
+    const nullCount = rawResults.filter(r => r == null).length;
+    console.log(`🔍 Debug: ${nullCount} nulas, ${rawResults.length - nullCount} válidas, ${results.length} aprovadas`);
   }
 
-  if (!cfg.isTestMode) {
-    if (results.length > 0) {
+  const probedCount = rawResults.filter(r => r != null).length;
+  console.log(`\n✅ ${orderedProxies.length} testados · ${probedCount} responderam · ${results.length} aprovados (score ≥ ${cfg.minScore})`);
+
+  if (results.length < 3 && cfg.isTestMode) {
+    console.log(`\n⚠️  ${results.length < 1 ? 'Nenhuma' : `Apenas ${results.length}`} proxy aprovada${results.length !== 1 ? 's' : ''}. Algo pode estar errado com o teste.`);
+  }
+
+  if (results.length === 0 && probedCount > 0) {
+    console.log('\n⚠️  Nenhuma proxy aprovada. Sugestões:');
+    console.log('   · Reduza --min-score (atual: ' + cfg.minScore + ')');
+    if (cfg.residentialOnly) console.log('   · Remova --residential-only para incluir datacenters');
+    console.log('   · Execute de novo — listas públicas de proxy mudam rapidamente');
+  }
+
+  if (results.length > 0) {
       const saved = await persistProxyResults(outputFile, results);
 
-      // TOP 5 apenas do scan atual
-      const topFromRun = saved.slice(0, 5);
-      if (topFromRun.length > 0) {
-        console.log(`\n🏆 TOP 5 — ${cfg.protocols.join(',')} (score≥${cfg.minScore}):`);
-        topFromRun.forEach(p =>
+      // Ranking completo do scan atual
+      if (saved.length > 0) {
+        console.log(`\n🏆 RANKING — ${cfg.protocols.join(',')} (score≥${cfg.minScore}):`);
+        saved.forEach(p =>
           console.log(`📶 ${p.ping}ms | score:${p.score} | ${p.isp} | ${p.proxy}`),
         );
       }
@@ -227,7 +208,6 @@ async function main() {
           console.log(`🔒 OmniRoute contém apenas ${proxiesToExport.length} proxies verificadas com OpenCode Zen`);
         }
       }
-    }
   }
 
   // ── Persist ISP cache for next run ──
@@ -285,74 +265,94 @@ interface OpenCodeZenResult {
   error?: string;
 }
 
-/** Concurrency for OpenCode Zen API testing (conservative — external API rate limits). */
-const OPENCODE_ZEN_CONCURRENCY = 20;
+/** Concurrency for OpenCode Zen API testing. */
+const OPENCODE_ZEN_CONCURRENCY = 50;
 
 /**
- * Test each approved proxy by making a single chat-completion call through it
- * to the OpenCode Zen API (OpenAI-compatible endpoint).
+ * Test each approved proxy by making a single real chat-completion call
+ * through it to the OpenCode Zen API. A proxy is considered working if
+ * the API responds with HTTP 200 — proving the proxy can carry real
+ * model traffic.
  *
- * Reports success/failure per proxy and a summary line.
+ * Reports success per proxy and a summary line.
  * Uses the same worker-pool pattern as the main scanner for parallel throughput.
  */
 async function testProxiesWithOpenCodeZen(proxies: ScoredProxyResult[]): Promise<ScoredProxyResult[]> {
-  console.log('\n🔍 Testando proxies com OpenCode Zen (concorrência: ${OPENCODE_ZEN_CONCURRENCY})...');
+  console.log(`\n🔍 Testando proxies com OpenCode Zen (1 chamada real, concorrência: ${OPENCODE_ZEN_CONCURRENCY})...`);
+
+  const testPayload = JSON.stringify({
+    model: OPENCODE_ZEN.model,
+    messages: [{ role: 'user', content: 'Responda em português: quais são as principais vantagens de usar proxies residenciais?' }],
+  });
 
   const testOne = async (scored: ScoredProxyResult): Promise<OpenCodeZenResult> => {
-    const connector = createConnector(scored.proxy, true); // valida TLS certificado
-    if (!connector) {
-      return { proxy: scored.proxy, ok: false, pingMs: 0, error: 'connector' };
-    }
+    const MAX_RETRIES = 2;
 
-    const testPayload = JSON.stringify({
-      model: OPENCODE_ZEN.model,
-      messages: [{ role: 'user', content: '.' }],
-      max_tokens: 1,
-    });
-
-    try {
-      const startedAt = performance.now();
-      const response = await connector.fetch(
-        `${OPENCODE_ZEN.baseUrl}/chat/completions`,
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${OPENCODE_ZEN.apiKey}`,
-          },
-          body: testPayload,
-          signal: AbortSignal.timeout(15_000),
-        },
-      );
-      const elapsed = Math.round(performance.now() - startedAt);
-      const ok = response.ok;
-
-      if (ok) {
-        console.log(`  ✅ ${scored.proxy} — OpenCode Zen OK (${elapsed}ms)`);
-      } else {
-        console.log(`  ❌ ${scored.proxy} — HTTP ${response.status} (${elapsed}ms)`);
+    for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+      const connector = createConnector(scored.proxy, true, 120_000);
+      if (!connector) {
+        return { proxy: scored.proxy, ok: false, pingMs: 0, error: 'connector' };
       }
 
-      return { proxy: scored.proxy, ok, pingMs: elapsed };
-    } catch (err) {
-      console.log(`  ❌ ${scored.proxy} — falha: ${(err as Error).message}`);
-      return { proxy: scored.proxy, ok: false, pingMs: 0, error: (err as Error).message };
-    } finally {
+      let pingMs = 0;
+      let error = '';
+      let isRateLimited = false;
+
+      try {
+        const startedAt = performance.now();
+        const response = await connector.fetch(
+          `${OPENCODE_ZEN.baseUrl}/chat/completions`,
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${OPENCODE_ZEN.apiKey}`,
+            },
+            body: testPayload,
+            signal: AbortSignal.timeout(120_000),
+          },
+        );
+        pingMs = Math.round(performance.now() - startedAt);
+
+        if (response.ok) {
+          const raw = await response.text();
+          const resumo = raw.trim().slice(0, 120).replace(/\s+/g, ' ');
+          console.log(`  ✅ ${scored.proxy} — ${pingMs}ms | ${resumo}...`);
+          connector.close();
+          return { proxy: scored.proxy, ok: true, pingMs };
+        }
+
+        if (response.status === 429) {
+          isRateLimited = true;
+          error = 'HTTP 429 (rate limited)';
+        } else {
+          error = `HTTP ${response.status}`;
+        }
+      } catch (err) {
+        error = (err as Error).message;
+      }
+
       connector.close();
+
+      if (isRateLimited || attempt === MAX_RETRIES) {
+        return { proxy: scored.proxy, ok: false, pingMs, error };
+      }
     }
+
+    return { proxy: scored.proxy, ok: false, pingMs: 0, error: 'unexpected' };
   };
 
   const results = await workerPool(proxies, testOne, OPENCODE_ZEN_CONCURRENCY);
 
   const passed = results.filter(r => r.ok);
-  console.log(`\n📊 OpenCode Zen: ${passed.length}/${results.length} proxies funcionaram`);
+  console.log(`\n📊 OpenCode Zen: ${passed.length}/${results.length} proxies responderam`);
 
   if (passed.length > 0) {
-    const best = passed.sort((a, b) => a.pingMs - b.pingMs)[0];
-    console.log(`⚡ Mais rápido: ${best.pingMs}ms (${best.proxy})`);
+    const sorted = passed.sort((a, b) => a.pingMs - b.pingMs);
+    console.log(`⚡ RANKING OpenCode Zen:`);
+    sorted.forEach((p, i) => console.log(`  ${i + 1}. ${p.pingMs}ms (${p.proxy})`));
   }
 
-  // Return only proxies that passed the OpenCode Zen test
   return proxies.filter((_, i) => results[i]?.ok);
 }
 

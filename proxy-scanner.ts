@@ -156,8 +156,8 @@ interface ProxyConnector {
  * hang the pool forever — `AbortSignal.timeout` alone is insufficient for
  * SOCKS (the handshake can stall past the signal deadline).
  */
-export function createConnector(proxyUrl: string, rejectUnauthorized = false): ProxyConnector | null {
-  const timeout = SCANNER_DEFAULTS.pingTimeoutMs;
+export function createConnector(proxyUrl: string, rejectUnauthorized = false, timeoutMs?: number): ProxyConnector | null {
+  const timeout = timeoutMs ?? SCANNER_DEFAULTS.pingTimeoutMs;
 
   if (proxyUrl.startsWith('socks')) {
     const agent = new SocksProxyAgent(proxyUrl, { timeout });

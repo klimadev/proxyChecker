@@ -12,6 +12,8 @@ export interface CliConfig {
   omniroute: boolean;
   /** When true, test approved proxies with OpenCode Zen API. */
   testOpenCodeZen: boolean;
+  /** When true, enable verbose debug logging throughout the scan. */
+  isDebug: boolean;
 }
 
 const HELP_TEXT = `
@@ -24,7 +26,8 @@ Opcoes:
   --omniroute            Exportar resultados tambem em formato OmniRoute
   --omniroute-import <f> Importar proxies de arquivo OmniRoute bulk
   --opencode-zen         Testar proxies aprovados com OpenCode Zen API
-  --test                 Modo debug com proxy unico
+  --test                 Modo teste: busca CDN, testa amostra de 30 proxies
+  --debug                Log detalhado de cada etapa do scan
   --help                 Mostrar esta ajuda
 
 Exemplos:
@@ -34,6 +37,7 @@ Exemplos:
   node check_proxy.js --omniroute-import meus_proxies.txt
   node check_proxy.js --opencode-zen
   node check_proxy.js --test
+  node check_proxy.js --test --debug
 `;
 
 function showHelp(): void {
@@ -49,6 +53,7 @@ const SUPPORTED_FLAGS = new Set([
   '--omniroute-import',
   '--opencode-zen',
   '--test',
+  '--debug',
   '--help',
 ]);
 
@@ -64,6 +69,7 @@ export function parseCliArgs(args: string[]): CliConfig {
     isInteractive: !hasFlags,
     omniroute: false,
     testOpenCodeZen: false,
+    isDebug: false,
   };
 
   while (i < args.length) {
@@ -131,6 +137,10 @@ export function parseCliArgs(args: string[]): CliConfig {
 
       case '--opencode-zen':
         config.testOpenCodeZen = true;
+        break;
+
+      case '--debug':
+        config.isDebug = true;
         break;
 
       default:
