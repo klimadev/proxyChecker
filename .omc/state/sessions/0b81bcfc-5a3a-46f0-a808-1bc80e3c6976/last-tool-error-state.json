@@ -1,0 +1,7 @@
+{
+  "tool_name": "Bash",
+  "tool_input_preview": "{\"command\":\"npx tsx proxy-rotator.ts &\\nPID=$!\\nsleep 35\\necho \\\"--- Testing SOCKS5 proxy ---\\\"\\ncurl --socks5 localhost:1080 -s -o /dev/null -w \\\"google.com: %{http_code} (%{time_total}s)\\\\n\\\" https:...",
+  "error": "Exit code 143\nCommand timed out after 1m 30s\n[rotator] scan: testando 676 proxies...\n--- Testing SOCKS5 proxy ---\ngoogle.com: 000 (0.000463s)\ncurl failed\nexample.com: 000 (0.000323s)\ncurl failed\n[rotator] scan: 183/676 proxies OK\n[rotator] SOCKS5 server ouvindo em :1080 (183 proxies seeds)\n[rotator] scan a cada 600s, health a cada 30s\n[rotator] health: 145/183 vivos",
+  "timestamp": "2026-06-23T08:53:39.321Z",
+  "retry_count": 1
+}

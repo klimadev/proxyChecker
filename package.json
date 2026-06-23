@@ -8,7 +8,8 @@
     "build": "tsup check_proxy.ts --clean --format esm --target node22",
     "test": "tsx --test proxy-utils.test.ts",
     "check_proxy": "pnpm build && node ./dist/check_proxy.js",
-    "check_proxy_residencial": "pnpm build && node ./dist/check_proxy.js --residential-only"
+    "check_proxy_residencial": "pnpm build && node ./dist/check_proxy.js --residential-only",
+    "start:rotator": "tsx proxy-rotator.ts"
   },
   "keywords": [],
   "author": "",
