@@ -11,9 +11,9 @@
 import * as p from '@clack/prompts';
 import net from 'node:net';
 import https from 'node:https';
-import { promisify } from 'node:util';
 import pLimit from 'p-limit';
 import { SocksProxyAgent } from 'socks-proxy-agent';
+import { SocksClient } from 'socks';
 import { PROTOCOLS, PROTOCOL_LABELS, PROXY_SOURCE_URLS, OPENCODE_ZEN, SCANNER_DEFAULTS, type Protocol } from './proxy-config.js';
 import { fetchProxySources, testProxy, createConnector } from './proxy-scanner.js';
 import { normalizeProxySourceEntries } from './proxy-source.js';
@@ -62,6 +62,39 @@ export interface ProxyPool {
   getStats: () => PoolStats;
   markDead: (proxyUrl: string) => void;
   resetFailures: (proxyUrl: string) => void;
+  getSelectionHistory: () => Array<{ proxy: string; ts: number }>;
+}
+
+// ── Connection Logging ──
+
+export interface ConnectionEvent {
+  connId: number;
+  ts: number;
+  type: 'connect' | 'target' | 'proxy_try' | 'proxy_ok' | 'proxy_fail' | 'direct' | 'direct_ok' | 'direct_fail' | 'close';
+  target?: string;
+  proxy?: string;
+  ms?: number;
+  error?: string;
+  upBytes?: number;
+  downBytes?: number;
+}
+
+let connSeq = 0;
+const connLog: ConnectionEvent[] = [];
+const MAX_CONN_LOG = 1000;
+
+function addConnEvent(ev: ConnectionEvent): void {
+  if (connLog.length >= MAX_CONN_LOG) connLog.shift();
+  connLog.push(ev);
+}
+
+export function getConnLog(): ConnectionEvent[] {
+  return connLog;
+}
+
+export function clearConnLog(): void {
+  connSeq = 0;
+  connLog.length = 0;
 }
 
 // ═════════════════════════════════════════════════════════════════════════════
@@ -73,6 +106,7 @@ const POOL_COOLDOWN_MS = 15_000;
 export function createPool(opts?: PoolOptions): ProxyPool {
   const cooldownMs = opts?.cooldownMs ?? POOL_COOLDOWN_MS;
   const entries: PoolEntry[] = [];
+  const selectionHistory: Array<{ proxy: string; ts: number }> = [];
 
   /** Recalculate score factoring in stability (consecutive failures). */
   function recalcScore(entry: PoolEntry): void {
@@ -84,6 +118,11 @@ export function createPool(opts?: PoolOptions): ProxyPool {
   function add(raw: PoolEntryInput): void {
     const existing = entries.find(e => e.proxy === raw.proxy);
     if (existing) {
+      // ponytail: revive dead proxies when scan re-discovers them
+      if (!existing.alive) {
+        existing.alive = true;
+        existing.consecutiveFailures = 0;
+      }
       if (raw.ping < existing.ping) existing.ping = raw.ping;
       existing.score = raw.score ?? normalizeProxyPerformance({ ping: raw.ping }).score;
       existing.isp = raw.isp;
@@ -110,14 +149,17 @@ export function createPool(opts?: PoolOptions): ProxyPool {
     const now = Date.now();
     const cooled = alive.filter(e => now - e.lastUsedAt > cooldownMs);
     if (cooled.length > 0) {
-      // ponytail: pick best cooled entry — greedy but correct
+      // ponytail: pick oldest-used among cooled (natural rotation across all proxies)
+      cooled.sort((a, b) => a.lastUsedAt - b.lastUsedAt);
       cooled[0].lastUsedAt = now;
+      selectionHistory.push({ proxy: cooled[0].proxy, ts: now });
       return cooled[0].proxy;
     }
 
     // All on cooldown — pick least recently used
     alive.sort((a, b) => a.lastUsedAt - b.lastUsedAt);
     alive[0].lastUsedAt = now;
+    selectionHistory.push({ proxy: alive[0].proxy, ts: now });
     return alive[0].proxy;
   }
 
@@ -132,7 +174,7 @@ export function createPool(opts?: PoolOptions): ProxyPool {
     if (!entry) return;
     entry.consecutiveFailures += 1;
     recalcScore(entry);
-    if (entry.consecutiveFailures >= 3) entry.alive = false;
+    if (entry.consecutiveFailures >= 5) entry.alive = false;
   }
 
   function resetFailures(proxyUrl: string): void {
@@ -143,7 +185,7 @@ export function createPool(opts?: PoolOptions): ProxyPool {
     recalcScore(entry);
   }
 
-  return { add, remove, next, getAll, getAliveCount, getStats, markDead, resetFailures };
+  return { add, remove, next, getAll, getAliveCount, getStats, markDead, resetFailures, getSelectionHistory: () => selectionHistory };
 }
 
 // ═════════════════════════════════════════════════════════════════════════════
@@ -435,7 +477,7 @@ export async function healthCheck(pool: ProxyPool): Promise<void> {
   await Promise.all(
     alive.map(entry =>
       limit(async () => {
-        const ok = await tcpConnect(entry.proxy);
+        const ok = await checkProxyHealth(entry.proxy);
         if (ok) {
           okCount++;
           pool.resetFailures(entry.proxy);
@@ -450,25 +492,69 @@ export async function healthCheck(pool: ProxyPool): Promise<void> {
   console.error(`[health] ${okCount}/${alive.length} OK · pool: ${stats.alive}/${stats.total} vivos`);
 }
 
-async function tcpConnect(proxyUrl: string, timeoutMs = 5_000): Promise<boolean> {
-  try {
-    const { hostname, port } = parseProxyUrl(proxyUrl);
-    const sock = new net.Socket();
-    const connect = promisify(sock.connect.bind(sock));
-    sock.setTimeout(timeoutMs);
+async function checkProxyHealth(proxyUrl: string, timeoutMs = 10_000): Promise<boolean> {
+  const protocol = (proxyUrl.split('://')[0] || 'socks5').toLowerCase();
+  const { hostname, port } = parseProxyUrl(proxyUrl);
 
-    await connect(port, hostname);
-    sock.destroy();
-    return true;
-  } catch {
-    return false;
-  }
+  return new Promise(resolve => {
+    const sock = new net.Socket();
+    let settled = false;
+    const done = (ok: boolean) => { if (!settled) { settled = true; sock.destroy(); resolve(ok); } };
+
+    sock.setTimeout(timeoutMs, () => done(false));
+    sock.on('error', () => done(false));
+
+    sock.on('connect', () => {
+      if (protocol === 'socks5') {
+        // SOCKS5 greeting → CONNECT to verify the proxy routes traffic
+        sock.write(Buffer.from([0x05, 0x01, 0x00]));
+        sock.once('data', (greeting) => {
+          if (greeting.length < 2 || greeting[0] !== 0x05 || greeting[1] !== 0x00) {
+            done(false);
+            return;
+          }
+          // CONNECT to 1.1.1.1:80 — if proxy accepts, it's working
+          const req = Buffer.from([0x05, 0x01, 0x00, 0x01, 0x01, 0x01, 0x01, 0x01, 0x00, 0x50]);
+          sock.write(req);
+          sock.once('data', (connResp) => {
+            if (connResp.length < 2) { done(false); return; }
+            done(connResp[1] === 0x00);
+          });
+        });
+      } else if (protocol === 'socks4' || protocol === 'socks4a') {
+        // SOCKS4 CONNECT to 1.1.1.1:80
+        const req = Buffer.from([0x04, 0x01, 0x00, 0x50, 0x01, 0x01, 0x01, 0x01, 0x00]);
+        sock.write(req);
+        sock.once('data', (data) => {
+          if (data.length < 2) { done(false); return; }
+          done(data[0] === 0x00 && data[1] === 0x5a);
+        });
+      } else {
+        // HTTP/HTTPS proxy: CONNECT to test the proxy relays
+        const target = '1.1.1.1:80';
+        sock.write(Buffer.from(`CONNECT ${target} HTTP/1.1\r\nHost: ${target}\r\n\r\n`));
+        sock.once('data', (data) => {
+          const resp = data.toString('ascii');
+          done(resp.startsWith('HTTP/1.') && (resp.includes(' 200 ') || resp.includes(' 2')));
+        });
+      }
+    });
+
+    sock.on('close', () => done(false));
+
+    sock.connect(port, hostname);
+  });
 }
 
 function parseProxyUrl(url: string): { hostname: string; port: number } {
-  const withoutScheme = url.replace(/^[a-zA-Z]+:\/\//, '');
+  // Usa [^:]+ em vez de [a-zA-Z]+ porque listas de proxy podem conter
+  // homoglifos Unicode no scheme (ex: Cyrillic 'ѕ' em vez de 's').
+  // Isso quebra [a-zA-Z] mas [^:]+ casa qualquer sequence antes de ://
+  const withoutScheme = url.replace(/^[^:]+:\/\//, '');
   const [host, portStr] = withoutScheme.split(':');
-  return { hostname: host, port: parseInt(portStr || '1080', 10) };
+  let port = parseInt(portStr || '1080', 10);
+  if (isNaN(port) || port < 1 || port > 65535) port = 1080;
+  return { hostname: host, port };
 }
 
 // ═════════════════════════════════════════════════════════════════════════════
@@ -488,6 +574,8 @@ const activeSockets = new Set<net.Socket>();
 export function startServer(pool: ProxyPool, port = 1080): net.Server {
   const server = net.createServer((clientSock) => {
     activeSockets.add(clientSock);
+    const connId = ++connSeq;
+    const connStartedAt = Date.now();
 
     clientSock.once('data', async (handshake: Buffer) => {
       if (handshake.length < 3 || handshake[0] !== SOCKS5_VERSION) {
@@ -495,6 +583,9 @@ export function startServer(pool: ProxyPool, port = 1080): net.Server {
         activeSockets.delete(clientSock);
         return;
       }
+
+      console.error(`[conn] #${connId} ← novo cliente`);
+      addConnEvent({ connId, ts: Date.now(), type: 'connect' });
 
       // Respond: no auth
       clientSock.write(Buffer.from([SOCKS5_VERSION, 0x00]));
@@ -519,29 +610,59 @@ export function startServer(pool: ProxyPool, port = 1080): net.Server {
           return;
         }
 
-        const proxyUrl = pool.next();
-        if (!proxyUrl) {
-          // Fallback direto
-          console.error(`[rotator] fallback direto: ${targetHost}:${targetPort}`);
+        const targetStr = `${targetHost}:${targetPort}`;
+        console.error(`[conn] #${connId} → ${targetStr}`);
+        addConnEvent({ connId, ts: Date.now(), type: 'target', target: targetStr });
+
+        let proxyUrl = pool.next();
+        const tried = new Set<string>();
+        let connected = false;
+
+        while (proxyUrl) {
+          if (tried.has(proxyUrl)) break; // já tentou todos
+          tried.add(proxyUrl);
+
+          console.error(`[conn] #${connId} → proxy: ${proxyUrl}`);
+          addConnEvent({ connId, ts: Date.now(), type: 'proxy_try', proxy: proxyUrl });
+
+          try {
+            const upstream = await socks5Connect(proxyUrl, targetHost, targetPort, 15_000);
+            sendReply(clientSock, SOCKS5_REP_SUCCESS);
+            forwardSockets(clientSock, upstream);
+            pool.resetFailures(proxyUrl);
+            const elapsed = Date.now() - connStartedAt;
+            console.error(`[conn] #${connId} ✓ ${proxyUrl} (${elapsed}ms)`);
+            addConnEvent({ connId, ts: Date.now(), type: 'proxy_ok', proxy: proxyUrl, ms: elapsed });
+            connected = true;
+            break;
+          } catch (err) {
+            const elapsed = Date.now() - connStartedAt;
+            console.error(`[conn] #${connId} ✗ ${proxyUrl} — ${(err as Error).message}`);
+            addConnEvent({ connId, ts: Date.now(), type: 'proxy_fail', proxy: proxyUrl!, error: (err as Error).message, ms: elapsed });
+            pool.markDead(proxyUrl!);
+            proxyUrl = pool.next();
+          }
+        }
+
+        if (!connected) {
+          // Nenhum proxy funcionou — fallback direto
+          console.error(`[conn] #${connId} → fallback direto: ${targetStr}`);
+          addConnEvent({ connId, ts: Date.now(), type: 'direct', target: targetStr });
           const direct = new net.Socket();
           try {
             await connectSocket(direct, targetHost, targetPort);
             sendReply(clientSock, SOCKS5_REP_SUCCESS);
             forwardSockets(clientSock, direct);
+            const elapsed = Date.now() - connStartedAt;
+            console.error(`[conn] #${connId} ✓ direto (${elapsed}ms)`);
+            addConnEvent({ connId, ts: Date.now(), type: 'direct_ok', ms: elapsed });
           } catch {
             sendReply(clientSock, SOCKS5_REP_GENERAL);
             clientSock.destroy();
+            const elapsed = Date.now() - connStartedAt;
+            console.error(`[conn] #${connId} ✗ direto falhou (${elapsed}ms)`);
+            addConnEvent({ connId, ts: Date.now(), type: 'direct_fail', ms: elapsed });
           }
-          return;
-        }
-
-        try {
-          const upstream = await socks5Connect(proxyUrl, targetHost, targetPort);
-          sendReply(clientSock, SOCKS5_REP_SUCCESS);
-          forwardSockets(clientSock, upstream);
-        } catch {
-          sendReply(clientSock, SOCKS5_REP_GENERAL);
-          clientSock.destroy();
         }
       });
     });
@@ -550,6 +671,11 @@ export function startServer(pool: ProxyPool, port = 1080): net.Server {
       activeSockets.delete(clientSock);
     });
     clientSock.on('close', () => {
+      const elapsed = Date.now() - connStartedAt;
+      const up = clientSock.bytesRead;
+      const down = clientSock.bytesWritten;
+      console.error(`[conn] #${connId} ↩️ fim (${elapsed}ms ${up}B ↑ ${down}B ↓)`);
+      addConnEvent({ connId, ts: Date.now(), type: 'close', ms: elapsed, upBytes: up, downBytes: down });
       activeSockets.delete(clientSock);
     });
   });
@@ -567,73 +693,15 @@ export function startServer(pool: ProxyPool, port = 1080): net.Server {
   return server;
 }
 
-async function socks5Connect(proxyUrl: string, targetHost: string, targetPort: number): Promise<net.Socket> {
+async function socks5Connect(proxyUrl: string, targetHost: string, targetPort: number, timeout = 10_000): Promise<net.Socket> {
   const { hostname, port } = parseProxyUrl(proxyUrl);
-  const sock = new net.Socket();
-
-  await connectSocket(sock, hostname, port);
-
-  // SOCKS5 handshake with upstream
-  await socks5Handshake(sock);
-
-  // Send connect request
-  const req = buildConnectRequest(targetHost, targetPort);
-  sock.write(req);
-
-  // Read reply
-  const rep = await readExact(sock, 5);
-  if (rep[1] !== SOCKS5_REP_SUCCESS) {
-    sock.destroy();
-    throw new Error(`upstream rejected: 0x${rep[1].toString(16)}`);
-  }
-
-  // Read BND.ADDR (variable length)
-  const atyp = rep[3];
-  let addrLen = 4; // IPv4
-  if (atyp === SOCKS5_ATYP_IPV6) addrLen = 16;
-  else if (atyp === SOCKS5_ATYP_DOMAIN) addrLen = rep[4] + 1;
-
-  const remaining = addrLen - 1; // we already read the 1st byte of addr
-  if (remaining > 0) await readExact(sock, remaining);
-  await readExact(sock, 2); // BND.PORT
-
-  return sock;
-}
-
-async function socks5Handshake(sock: net.Socket): Promise<void> {
-  // Client greeting: version, 1 method, no auth
-  sock.write(Buffer.from([SOCKS5_VERSION, 0x01, 0x00]));
-  const resp = await readExact(sock, 2);
-  if (resp[0] !== SOCKS5_VERSION || resp[1] !== 0x00) {
-    sock.destroy();
-    throw new Error('SOCKS5 handshake failed');
-  }
-}
-
-function buildConnectRequest(host: string, port: number): Buffer {
-  const isIPv6 = host.includes(':');
-  let atyp: number;
-  let addrBytes: Buffer;
-
-  if (isIPv6) {
-    atyp = SOCKS5_ATYP_IPV6;
-    addrBytes = Buffer.from(host.split(':').map(s => parseInt(s, 16)));
-  } else if (/^\d+\.\d+\.\d+\.\d+$/.test(host)) {
-    atyp = SOCKS5_ATYP_IPV4;
-    addrBytes = Buffer.from(host.split('.').map(Number));
-  } else {
-    atyp = SOCKS5_ATYP_DOMAIN;
-    addrBytes = Buffer.from(host, 'utf8');
-  }
-
-  const header = Buffer.from([SOCKS5_VERSION, SOCKS5_CMD_CONNECT, 0x00, atyp]);
-  const addrField = atyp === SOCKS5_ATYP_DOMAIN
-    ? Buffer.concat([Buffer.from([addrBytes.length]), addrBytes])
-    : addrBytes;
-  const portField = Buffer.alloc(2);
-  portField.writeUInt16BE(port);
-
-  return Buffer.concat([header, addrField, portField]);
+  const result = await SocksClient.createConnection({
+    proxy: { host: hostname, port, type: 5 },
+    command: 'connect',
+    destination: { host: targetHost, port: targetPort },
+    timeout,
+  });
+  return result.socket;
 }
 
 function connectSocket(sock: net.Socket, host: string, port: number, timeout = 10_000): Promise<void> {
@@ -649,31 +717,6 @@ function connectSocket(sock: net.Socket, host: string, port: number, timeout = 1
       reject(new Error('timeout'));
     });
     sock.connect(port, host);
-  });
-}
-
-function readExact(sock: net.Socket, length: number): Promise<Buffer> {
-  return new Promise((resolve, reject) => {
-    const chunks: Buffer[] = [];
-    let remaining = length;
-
-    sock.on('data', function onData(chunk: Buffer) {
-      chunks.push(chunk);
-      remaining -= chunk.length;
-      if (remaining <= 0) {
-        sock.removeListener('data', onData);
-        resolve(Buffer.concat(chunks));
-      }
-    });
-    sock.on('error', reject);
-    sock.on('close', () => reject(new Error('connection closed')));
-
-    // If socket was already readable
-    const read = sock.read(length);
-    if (read && read.length >= length) {
-      sock.removeListener('data', onData);
-      resolve(read.subarray(0, length));
-    }
   });
 }
 
@@ -703,9 +746,16 @@ function readTargetHost(request: Buffer): string | null {
   const addrSlice = request.subarray(hostStart, hostStart + hostLen);
   if (hostStart + hostLen > request.length) return null;
 
-  if (atyp === SOCKS5_ATYP_IPV4 || atyp === SOCKS5_ATYP_IPV6) {
-    // ponytail: DOMAIN type only for now, add IPv4/IPv6 if needed
-    return null;
+  if (atyp === SOCKS5_ATYP_IPV4) {
+    return `${addrSlice[0]}.${addrSlice[1]}.${addrSlice[2]}.${addrSlice[3]}`;
+  }
+
+  if (atyp === SOCKS5_ATYP_IPV6) {
+    const parts: string[] = [];
+    for (let i = 0; i < 8; i++) {
+      parts.push(addrSlice.readUInt16BE(i * 2).toString(16));
+    }
+    return `[${parts.join(':')}]`;
   }
 
   return addrSlice.toString('utf8');
@@ -770,7 +820,7 @@ async function main(): Promise<void> {
   const server = startServer(pool, Number(process.env.PORT) || 1080);
 
   // Phase 4: Runtime — health check + background scan
-  const CHECK_INTERVAL = Number(process.env.CHECK_INTERVAL) || 30_000;
+  const CHECK_INTERVAL = Number(process.env.CHECK_INTERVAL) || 60_000;
   const SCAN_INTERVAL = Number(process.env.SCAN_INTERVAL) || 600_000;
 
   setInterval(() => healthCheck(pool), CHECK_INTERVAL);

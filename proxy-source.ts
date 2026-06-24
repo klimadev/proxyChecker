@@ -10,14 +10,15 @@ export function normalizeProxyEntry(input: string): string | null {
   }
 
   // Handle "protocol://host:port" format (e.g., "socks5://203.0.113.10:1080")
-  const schemeMatch = trimmed.match(/^([a-zA-Z][a-zA-Z0-9+.-]*):\/\//);
+  // [^\s:]+ em vez de [a-zA-Z] porque listas podem ter homoglifos Unicode
+  const schemeMatch = trimmed.match(/^([^\s:]+):\/\//);
   if (schemeMatch) {
     return `${schemeMatch[1].toLowerCase()}://${trimmed.slice(schemeMatch[0].length)}`;
   }
 
   // Handle "protocol:host:port" format (e.g., "socks5:203.0.113.10:1080")
   // Used by many free proxy lists (proxifly, etc.) — single colon, no //
-  const protoHostPort = trimmed.match(/^([a-zA-Z][a-zA-Z0-9+.-]*):([^:]+:\d+)$/);
+  const protoHostPort = trimmed.match(/^([^\s:]+):([^:]+:\d+)$/);
   if (protoHostPort) {
     return `${protoHostPort[1].toLowerCase()}://${protoHostPort[2]}`;
   }

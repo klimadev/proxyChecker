@@ -101,12 +101,17 @@ test('remove takes proxy out of pool', () => {
   assert.equal(pool.getAll()[0].proxy, 'socks5://b:1080');
 });
 
-test('markDead removes after 3 consecutive failures', () => {
+test('markDead removes after 5 consecutive failures', () => {
   const pool = createPool();
   pool.add({ proxy: 'socks5://a:1080', ping: 50, isp: '', country: '', isResidential: false });
   pool.markDead('socks5://a:1080'); // 1
+  assert.equal(pool.getAliveCount(), 1); // still alive at 1
   pool.markDead('socks5://a:1080'); // 2
-  pool.markDead('socks5://a:1080'); // 3 → alive = false
+  pool.markDead('socks5://a:1080'); // 3
+  assert.equal(pool.getAliveCount(), 1); // still alive at 3
+  pool.markDead('socks5://a:1080'); // 4
+  assert.equal(pool.getAliveCount(), 1); // still alive at 4
+  pool.markDead('socks5://a:1080'); // 5 → alive = false
   assert.equal(pool.getAliveCount(), 0);
   assert.equal(pool.getAll().length, 1);
 });
