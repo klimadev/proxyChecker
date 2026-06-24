@@ -1,0 +1,7 @@
+{
+  "tool_name": "Bash",
+  "tool_input_preview": "{\"command\":\"pnpm tsx --test proxy-unified.test.ts 2>&1\",\"description\":\"Full test output\"}",
+  "error": "Exit code 1\n\n=== Teste de Performance: Scan Real ===\n✔ createPool returns empty pool (3.752038ms)\n✔ add inserts new proxy entry (0.677995ms)\n✔ add replaces existing proxy URL, keeping better ping (0.348557ms)\n✔ add marks new entry as alive (0.415267ms)\n✔ next returns null on empty pool (0.361935ms)\n✖ next returns only alive proxies in order (6.183631ms)\n✔ next round-robins after full cycle (0.444413ms)\n✔ next skips dead proxies (0.266421ms)\n✔ next avoids recently used proxies (1.283793ms)\n✔ next...",
+  "timestamp": "2026-06-23T16:59:35.831Z",
+  "retry_count": 1
+}

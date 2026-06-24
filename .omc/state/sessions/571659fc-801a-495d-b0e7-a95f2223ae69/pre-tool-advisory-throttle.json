@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "entries": {
+    "79a93d4a2f8f50b95f852280616242fee1855dc99a3c75211917f55e72e95fae": {
+      "last_emitted_at_ms": 1782232185588,
+      "message": "Use parallel execution for independent tasks. Use run_in_background for long operations (npm install, builds, tests)."
+    },
+    "466399dafa2d20f60587180bad0a07358eb7f2bce724df0ff682f038ad33f5ad": {
+      "last_emitted_at_ms": 1782232046408,
+      "message": "Read multiple files in parallel when possible for faster analysis."
+    },
+    "445ed27a3872b681d98190bae61ccb84954e1bc4e140df5370be958dee776b3a": {
+      "last_emitted_at_ms": 1782231037783,
+      "message": "Verify changes work after editing. Test functionality before marking complete."
+    },
+    "1b1e391f32c10069fa1e52b772eeee0d8eabc797eb5105a20817055d429a5d78": {
+      "last_emitted_at_ms": 1782229947846,
+      "message": "Spawning agent: Plan (inherit) | Task: Design fast parallel proxy testing"
+    },
+    "bb43d9f7630acd5c3c924eda7b5da3816638ca42f22cb96b4af2b8edbf68a460": {
+      "last_emitted_at_ms": 1782229627187,
+      "message": "Spawning agent: Explore (inherit) | Task: Explore proxy testing code"
+    }
+  },
+  "updated_at": "2026-06-23T16:29:45.588Z"
+}

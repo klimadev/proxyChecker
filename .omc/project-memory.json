@@ -1,6 +1,6 @@
 {
   "version": "1.0.0",
-  "lastScanned": 1782194605193,
+  "lastScanned": 1782291129949,
   "projectRoot": "/root/proxyChecker",
   "techStack": {
     "languages": [
@@ -27,14 +27,13 @@
   },
   "build": {
     "buildCommand": "pnpm build",
-    "testCommand": "pnpm test",
+    "testCommand": "pnpm test 2>&1 | tail -10",
     "lintCommand": null,
-    "devCommand": null,
+    "devCommand": "pnpm start",
     "scripts": {
-      "build": "tsup check_proxy.ts --clean --format esm --target node22",
-      "test": "tsx --test proxy-utils.test.ts",
-      "check_proxy": "pnpm build && node ./dist/check_proxy.js",
-      "check_proxy_residencial": "pnpm build && node ./dist/check_proxy.js --residential-only"
+      "build": "tsup proxy-unified.ts --clean --format esm --target node22",
+      "test": "tsx --test proxy-unified.test.ts proxy-utils.test.ts 2>&1",
+      "start": "pnpm build && node ./dist/proxy-unified.js"
     }
   },
   "conventions": {
@@ -54,135 +53,54 @@
   },
   "customNotes": [],
   "directoryMap": {
-    "TEST": {
-      "path": "TEST",
-      "purpose": "Test files",
-      "fileCount": 1,
-      "lastAccessed": 1782194605123,
-      "keyFiles": [
-        "bons_proxies_residenciais.json"
-      ]
-    },
     "dist": {
       "path": "dist",
       "purpose": "Distribution/build output",
       "fileCount": 1,
-      "lastAccessed": 1782194605127,
+      "lastAccessed": 1782291129910,
       "keyFiles": [
-        "check_proxy.js"
+        "proxy-unified.js"
       ]
     },
-    "ls": {
-      "path": "ls",
+    "openspec": {
+      "path": "openspec",
       "purpose": null,
       "fileCount": 1,
-      "lastAccessed": 1782194605128,
+      "lastAccessed": 1782291129915,
       "keyFiles": [
-        "_update-notifier-last-checked"
+        "config.yaml"
       ]
     }
   },
   "hotPaths": [
     {
-      "path": "proxy-scanner.ts",
-      "accessCount": 23,
-      "lastAccessed": 1782199869922,
+      "path": "proxy-unified.ts",
+      "accessCount": 14,
+      "lastAccessed": 1782292692343,
       "type": "file"
     },
     {
-      "path": "proxy-rotator.ts",
-      "accessCount": 16,
-      "lastAccessed": 1782205522450,
-      "type": "file"
-    },
-    {
-      "path": "check_proxy.ts",
-      "accessCount": 7,
-      "lastAccessed": 1782199775792,
-      "type": "file"
-    },
-    {
-      "path": "package.json",
-      "accessCount": 7,
-      "lastAccessed": 1782202009789,
-      "type": "file"
-    },
-    {
-      "path": "_debug_socks.ts",
-      "accessCount": 7,
-      "lastAccessed": 1782204396136,
+      "path": "proxy-unified.test.ts",
+      "accessCount": 2,
+      "lastAccessed": 1782291881888,
       "type": "file"
     },
     {
       "path": "proxy-config.ts",
-      "accessCount": 5,
-      "lastAccessed": 1782199776511,
-      "type": "file"
-    },
-    {
-      "path": "proxy-source.ts",
-      "accessCount": 5,
-      "lastAccessed": 1782199776702,
+      "accessCount": 2,
+      "lastAccessed": 1782291993483,
       "type": "file"
     },
     {
       "path": "proxy-probe.ts",
-      "accessCount": 5,
-      "lastAccessed": 1782199810244,
-      "type": "file"
-    },
-    {
-      "path": "proxy-results.ts",
-      "accessCount": 5,
-      "lastAccessed": 1782199810684,
-      "type": "file"
-    },
-    {
-      "path": "proxy-storage.ts",
-      "accessCount": 4,
-      "lastAccessed": 1782199428955,
-      "type": "file"
-    },
-    {
-      "path": "proxy-cli.ts",
-      "accessCount": 3,
-      "lastAccessed": 1782199412811,
-      "type": "file"
-    },
-    {
-      "path": "bons_proxies.json",
-      "accessCount": 3,
-      "lastAccessed": 1782203126854,
-      "type": "file"
-    },
-    {
-      "path": "proxy-omniroute.ts",
-      "accessCount": 2,
-      "lastAccessed": 1782198748924,
-      "type": "file"
-    },
-    {
-      "path": "tsconfig.json",
-      "accessCount": 2,
-      "lastAccessed": 1782198831933,
-      "type": "file"
-    },
-    {
-      "path": "proxy-scoring.ts",
-      "accessCount": 2,
-      "lastAccessed": 1782199412227,
-      "type": "file"
-    },
-    {
-      "path": "proxy-utils.test.ts",
       "accessCount": 1,
-      "lastAccessed": 1782199108157,
+      "lastAccessed": 1782291716067,
       "type": "file"
     },
     {
-      "path": "proxy-fixtures.ts",
+      "path": "proxy-scanner.ts",
       "accessCount": 1,
-      "lastAccessed": 1782199119443,
+      "lastAccessed": 1782291978545,
       "type": "file"
     }
   ],

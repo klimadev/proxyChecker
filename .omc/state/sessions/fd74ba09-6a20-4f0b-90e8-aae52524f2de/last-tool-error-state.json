@@ -1,0 +1,7 @@
+{
+  "tool_name": "Bash",
+  "tool_input_preview": "{\"command\":\"pnpm build 2>&1\",\"timeout\":30000,\"description\":\"Build project after fixes\"}",
+  "error": "Exit code 1\n✓ Lockfile passes supply-chain policies (verified 5m ago)\nProgress: resolved 1, reused 0, downloaded 0, added 0\nProgress: resolved 126, reused 4, downloaded 0, added 0\nPackages: +1\n+\nProgress: resolved 142, reused 67, downloaded 0, added 1, done\n\ndependencies:\n+ undici 8.5.0\n\nDone in 3.4s using pnpm v11.7.0\n$ tsup proxy-unified.ts --clean --format esm --target node22\nCLI Building entry: proxy-unified.ts\nCLI Using tsconfig: tsconfig.json\nCLI tsup v8.5.1\nCLI Target: node22\nCLI Cleaning...",
+  "timestamp": "2026-06-23T14:15:45.608Z",
+  "retry_count": 1
+}

@@ -1,15 +1,13 @@
 {
   "name": "proxy-checker",
   "version": "1.0.0",
-  "description": "Proxy checker with speed and latency tests",
-  "main": "dist/check_proxy.js",
+  "description": "Proxy checker + rotator unificado com SOCKS5 server",
+  "main": "dist/proxy-unified.js",
   "type": "module",
   "scripts": {
-    "build": "tsup check_proxy.ts --clean --format esm --target node22",
-    "test": "tsx --test proxy-utils.test.ts",
-    "check_proxy": "pnpm build && node ./dist/check_proxy.js",
-    "check_proxy_residencial": "pnpm build && node ./dist/check_proxy.js --residential-only",
-    "start:rotator": "tsx proxy-rotator.ts"
+    "build": "tsup proxy-unified.ts --clean --format esm --target node22",
+    "test": "tsx --test proxy-unified.test.ts proxy-utils.test.ts 2>&1",
+    "start": "pnpm build && node ./dist/proxy-unified.js"
   },
   "keywords": [],
   "author": "",

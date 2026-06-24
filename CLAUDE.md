@@ -6,125 +6,101 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ```bash
 # Build (compile TypeScript to dist/)
-npm run build
+pnpm build
 
-# Run all tests (including OmniRoute tests)
-npm test
+# Run all tests
+pnpm test
 
-# Run a single test file directly
-tsx --test proxy-utils.test.ts
-tsx --test proxy-omniroute.test.ts
+# Run proxy-unified tests (pool, wizard, health check)
+pnpm tsx --test proxy-unified.test.ts
 
-# Run proxy scanner (unified — wizard if no flags, headless if flags provided)
-npm run check_proxy
+# Run utility module tests (config, source parser, scanner, probe)
+pnpm tsx --test proxy-utils.test.ts
 
-# Run residential-only scanner (backward-compat alias for --residential-only)
-npm run check_proxy_residencial
+# Build + start unified proxy (wizard interativo → scan → SOCKS5 server :1080)
+pnpm start
 
-# Test mode — fetches CDN, samples 30 proxies, must return ≥3
-node ./dist/check_proxy.js --test
+# Start directly (without build)
+pnpm tsx proxy-unified.ts
 
-# Test mode with debug logging
-node ./dist/check_proxy.js --test --debug
-
-# Headless mode with filters (skips wizard)
-node ./dist/check_proxy.js --protocols http,socks5 --min-score 50
-node ./dist/check_proxy.js --protocols socks5 --min-score 70 --residential-only
-
-# Debug flag (verbose per-step logging, available in any mode)
-node ./dist/check_proxy.js --protocols http --debug
-node ./dist/check_proxy.js --test --debug
-
-# OmniRoute import/export
-node ./dist/check_proxy.js --omniroute-import meu_arquivo.txt --min-score 30
-node ./dist/check_proxy.js --omniroute  # export results also as OmniRoute .txt
-node ./dist/check_proxy.js --omniroute-import proxies.txt --omniroute
-
-# Important: always build before running scanners from dist/
-# Build is a single 80ms step — always rebuild, no excuses
+# Auto mode (no wizard) — socks5 + OpenCode Zen, exits in ~90s
+# Use this to test the real flow without interactive prompts
+pnpm tsx proxy-unified.ts --auto
 ```
+
+## Environment Variables
+
+| Var | Default | Description |
+|---|---|---|
+| `PORT` | `1080` | SOCKS5 server listen port |
+| `CHECK_INTERVAL` | `30000` | Health check interval in ms |
+| `SCAN_INTERVAL` | `600000` | Full background scan interval in ms |
 
 ## Architecture
 
-The project is a TypeScript proxy checker that scrapes free proxy lists, tests their latency and speed, classifies them (residential vs datacenter), and persists scored results to JSON files.
+The project is a **unified proxy checker + rotator**:
 
-### Entry Points
+1. **Wizard** (`@clack/prompts`) pergunta protocolos, residencial-only, OpenCode Zen
+2. **Scan** baixa listas CDN (6 fontes, paralelo), testa proxies **em lotes de 500 simultaneamente** (timeout 6s), resultados com motivo explícito de passa/descarta
+3. **OpenCode Zen test** opcional — chama modelo real (chat completions) em paralelo, descarta com motivo explícito
+4. **SOCKS5 server** em `:1080` com pool em memória, round-robin, anti-repetição
+5. **Health check** periódico (só TCP, sem modelo) — remove após 3 falhas
+6. **Background scan** periódico — descobre proxies novas, re-testa mortas
 
-- **`check_proxy.ts`** — Único entry point. Suporta wizard interativo (sem flags, via `@clack/prompts`) ou modo CLI headless (com `--protocols`, `--min-score`, `--residential-only`, `--omniroute`, `--omniroute-import`, `--test`). Aceita HTTP, HTTPS, SOCKS4, SOCKS5. Output: `bons_proxies.json` (ou `TEST/bons_proxies_residenciais.json` com `--residential-only`). OmniRoute export opcional via `--omniroute`.
-- **`check_proxy_residencial.ts`** — Removido. Substituído por `check_proxy.ts --residential-only`.
-
-### Module Layers (all single-file, no nesting)
+## Module Layers
 
 | Module | Responsibility |
 |---|---|
-| `proxy-config.ts` | Constants: proxy source CDN URLs, speed test URL builder, sample sizes, protocol types |
-| `proxy-cli.ts` | CLI argument parser via `process.argv` (zero deps) |
-| `proxy-wizard.ts` | Interactive wizard usando `@clack/prompts` (multiselect, text, confirm) |
+| `proxy-unified.ts` | Entry point: wizard, pool, scan orchestration, OpenCode Zen, SOCKS5 server, health check, background scan, main() |
+| `proxy-config.ts` | Constants: proxy source CDN URLs, protocol types, cloud providers, OpenCode Zen config |
 | `proxy-source.ts` | Raw proxy list parsing: normalizes schemes, skips comments, deduplicates |
-| `proxy-probe.ts` | Network probing: `measureProxyLatency()` does HEAD requests, `measureAdaptiveSpeed()` downloads from Cloudflare speed test |
-| `proxy-metrics.ts` | Pure calculations: `calculateMedian`, `calculateP95`, `calculateSuccessRate`, `calculateThroughputMbps` |
-| `proxy-scoring.ts` | Performance scoring: normalizes ping (0-3000ms) and speed (0-10 Mbps) into a 0-100 weighted score (70% ping, 30% speed) |
-| `proxy-results.ts` | Types (`ProxyResult`, `ScoredProxyResult`), ranking, and merge logic (keeps best result per proxy URL) |
-| `proxy-storage.ts` | Atomic JSON persistence: reads existing results, merges new ones, writes via temp-file-then-rename |
-| `proxy-omniroute.ts` | OmniRoute bulk format: `parseOmniRouteBulk()` for import, `formatAsOmniRouteBulk()` for export |
-| `proxy-fixtures.ts` | Test fixtures for all modules |
+| `proxy-probe.ts` | Network probing: `probeViaIpApi()` faz GET único para ip-api via proxy |
+| `proxy-scanner.ts` | CDN fetching, `testProxy()` com probe completo, `checkISP()` com cache em memória, `classifyCloud()`, `createConnector()` |
+| `proxy-results.ts` | Types only (`ProxyResult`, `ScoredProxyResult`) |
+| `proxy-fixtures.ts` | Test fixtures |
+| `proxy-unified.test.ts` | Tests for pool, wizard validation |
+| `proxy-utils.test.ts` | Tests for config, source, scanner, probe modules |
 
-### Data Flow
+## Data Flow
 
-1. **Fetch** — Download raw proxy lists from CDN source URLs in `proxy-config.ts`
-2. **Parse** — `normalizeProxySourceEntries()` normalizes and deduplicates entries
-3. **Probe** — Concurrently (p-limit, default 50 concurrency):
-   - Latency: 3x HEAD requests to target URL via proxy agent
-   - ISP/Geo: ip-api.com lookup to classify residential vs cloud
-   - Speed: adaptive download from Cloudflare (250KB then 1MB if first succeeds)
-4. **Score** — `scoreProxyResult()` normalizes ping + Mbps into a 0-100 score
-5. **Persist** — `persistProxyResults()` merges with existing results file atomically, ranked by score
+```
+User → Wizard (@clack/prompts)
+         ├── protocolos (http/https/socks4/socks5)
+         ├── só residenciais?
+         └── testar OpenCode Zen?
 
-## Engineering Philosophy
+     → Scan (batches de 500, Promise.all simultâneo)
+         ├── CDN lists (fetchProxySources, 6 sources em paralelo)
+         ├── Lotes de 500 com timeout 6s
+         ├── probe via ip-api (latency + ISP)
+         ├── filtro residencial
+         └── Resultado individual com motivo explícito 🟢/🔴
 
-### Modernidade com vantagem real — nunca por hype
+     → [OpenCode Zen] (one-time, só se ativado)
+         └── Testa cada proxy com chat completions real em paralelo
+         └── Descarta com motivo explícito
 
-Cada atualização de tecnologia ou dependência neste projeto precisa responder SIM a uma pergunta:
+     → SOCKS5 server :1080
+         ├── Pool em memória (sorted by ping)
+         ├── Round-robin with anti-repetição (15s cooldown)
+         ├── Health check (30s, só TCP)
+         └── Background scan (10min, conectividade + ISP)
 
-> **"Isso traz uma vantagem concreta e mensurável?"**
+     → Processo vive até SIGINT/SIGTERM
+         └── Fallback direto se pool vazio
+```
 
-Exemplos de vantagens que justificam uma atualização:
-- **Build 60-100x mais rápido** (tsc → tsup com esbuild em Go)
-- **Uma dependência a menos** (node-fetch removido porque Node 24 tem fetch nativo)
-- **Zero custo de migração** com ganho imediato (ts-node → tsx)
-- **Melhor segurança** (versão com CVE conhecido → versão corrigida)
-- **Compatibilidade futura** (depreciação anunciada upstream)
-
-Exemplos que NÃO justificam:
-- Apenas subir minor version "pra ficar atualizado"
-- Biblioteca X porque "todo mundo usa" sem resolver um problema real
-- Framework Y versão N+1 sem mudança que impacte o projeto
-
-### Como decidimos
-
-1. **Identificar a dor atual** — O que está lento, pesado, inseguro ou quebrado?
-2. **Pesquisar alternativa** — A nova tecnologia resolve essa dor? Com que custo de migração?
-3. **Mensurar o ganho** — Antes/depois numérico (ms, KB, número de dependências)
-4. **Executar só se o saldo for positivo** — Ganho concreto > custo de migração
-
-### Exemplo concreto (aplicado neste projeto)
-
-| Decisão | Dor | Solução | Ganho mensurável |
-|---|---|---|---|
-| tsc → tsup | Build lento (~5-8s) | esbuild em Go | Build em **80ms** (60-100x mais rápido) |
-| ts-node → tsx | Loader pesado e lento | esbuild como loader | Testes mais rápidos, -1 dependência |
-| node-fetch → fetch nativo | Dependência desnecessária | Node 24 já tem nativo | -1 dependência na node_modules |
-| moduleResolution "bundler" | Config legada | Alinhado com tooling real | TypeScript entende bundlers |
-| verbatimModuleSyntax | Import sem tipo explícito | Best practice TS moderno | Código mais explícito e seguro |
-
-### Key Design Decisions
+## Key Design Decisions
 
 - Uses `node:test` (built-in, no Jest/Vitest) with `node:assert/strict`
 - Uses `tsx` for running tests directly (esbuild-powered, replaces ts-node)
-- Uses `tsup` (esbuild) for production builds — **80ms build time**
-- Scanners must be built first (`pnpm build`), then run from `dist/`
-- Native `fetch` (Node 24+) — no node-fetch dependency
-- `p-limit` controls concurrency (50 by default, 1 in test mode)
-- Supports HTTP, HTTPS, SOCKS4, and SOCKS5 proxies
-- Wizard interativo com `@clack/prompts` (multiselect, text, confirm) — moderno, polido, sem TUI bugado
-- OmniRoute bulk import/export: pipe-delimited format `NAME|HOST|PORT|USERNAME|PASSWORD|TYPE|REGION|STATUS|NOTES`
+- Uses `tsup` (esbuild) for production builds — **~80ms build time**
+- Native `fetch` (Node 24+) — no `node-fetch` dependency
+- `p-limit` controls concurrency
+- Supports HTTP, HTTPS, SOCKS4, and SOCKS5 proxies (upstream)
+- SOCKS5 server (inbound) only — translates to upstream SOCKS5
+- OpenCode Zen test é one-time na inicialização para evitar loop infinito
+- Pool 100% in-memory, sem persistência JSON
+- Score baseado em ping + penalidade por falhas consecutivas para ranking
+- `--auto` flag pula o wizard (socks5 + OpenCode Zen, timeout 90s) — pra IA testar
+- Health check usa TCP connect (nunca modelo) — quebra o loop infinito

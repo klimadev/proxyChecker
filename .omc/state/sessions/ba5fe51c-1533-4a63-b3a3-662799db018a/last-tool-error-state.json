@@ -1,0 +1,7 @@
+{
+  "tool_name": "Read",
+  "tool_input_preview": "{\"file_path\":\"/root/.claude/projects/-root-proxyChecker/ba5fe51c-1533-4a63-b3a3-662799db018a/tool-results/bha9l2lyh.txt\",\"offset\":1,\"limit\":10}",
+  "error": "File does not exist. Note: your current working directory is /root/proxyChecker.",
+  "timestamp": "2026-06-23T21:21:03.911Z",
+  "retry_count": 1
+}

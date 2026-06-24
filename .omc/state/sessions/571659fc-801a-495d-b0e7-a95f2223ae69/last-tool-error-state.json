@@ -1,0 +1,7 @@
+{
+  "tool_name": "Bash",
+  "tool_input_preview": "{\"command\":\"git diff a3a10b5:a3a10b5 check_proxy.ts HEAD -- --name-only\",\"description\":\"Show diff of check_proxy from init to now\"}",
+  "error": "Exit code 128\nfatal: bad revision 'a3a10b5:a3a10b5'",
+  "timestamp": "2026-06-23T16:29:21.248Z",
+  "retry_count": 1
+}

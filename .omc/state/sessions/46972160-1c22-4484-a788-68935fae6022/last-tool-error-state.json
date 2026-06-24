@@ -1,0 +1,7 @@
+{
+  "tool_name": "Bash",
+  "tool_input_preview": "{\"command\":\"pnpm test 2>&1\",\"timeout\":120000,\"description\":\"Run tests - full output\"}",
+  "error": "Exit code 1\n$ tsx --test proxy-unified.test.ts proxy-utils.test.ts 2>&1\n✔ createPool returns empty pool (3.241577ms)\n✔ add inserts new proxy entry (0.413614ms)\n✔ add replaces existing proxy URL, keeping better ping (0.254901ms)\n✔ add marks new entry as alive (0.795659ms)\n✔ next returns null on empty pool (0.292031ms)\n✔ next returns only alive proxies in order (0.29854ms)\n✔ next round-robins after full cycle (0.360344ms)\n✔ next skips dead proxies (0.31221ms)\n✔ next avoids recently used proxies (0...",
+  "timestamp": "2026-06-23T14:57:22.974Z",
+  "retry_count": 2
+}

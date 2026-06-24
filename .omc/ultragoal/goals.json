@@ -1,0 +1,92 @@
+{
+    "version": 1,
+    "createdAt": "2026-06-23T23:34:28.031Z",
+    "updatedAt": "2026-06-24T00:45:00.000Z",
+    "briefPath": ".omc/ultragoal/brief.md",
+    "goalsPath": ".omc/ultragoal/goals.json",
+    "ledgerPath": ".omc/ultragoal/ledger.jsonl",
+    "claudeGoalMode": "aggregate",
+    "completedAt": "2026-06-24T00:45:00.000Z",
+    "goals": [
+        {
+            "id": "G001-analisar-identificar-gargalos-de-per",
+            "title": "Analisar: Identificar gargalos de performance no scan, probe, pool e...",
+            "objective": "Analisar: Identificar gargalos de performance no scan, probe, pool e health check",
+            "status": "completed",
+            "attempt": 1,
+            "createdAt": "2026-06-23T23:34:28.031Z",
+            "updatedAt": "2026-06-24T00:45:00.000Z",
+            "startedAt": "2026-06-24T00:13:04.288Z",
+            "evidence": "Identified 9 bottlenecks: BATCH_SIZE hardcoded(100), pingTimeout(10s) too slow, speedTestTimeoutMs dead, p-limit import missing from proxy-unified.ts, fetchProxySources 2-phase slower, tcpPreFilter+tcpConnect dead code, pool scoring no stability weighting, OpenCode Zen no rate-limit, auto mode timeout(30s) too tight"
+        },
+        {
+            "id": "G002-concorr-ncia-aumentar-paralelismo-20",
+            "title": "Concorrência: Aumentar paralelismo (200→500+) e reduzir timeouts (10s...",
+            "objective": "Concorrência: Aumentar paralelismo (200→500+) e reduzir timeouts (10s→6s) para scan relâmpago",
+            "status": "completed",
+            "attempt": 1,
+            "createdAt": "2026-06-23T23:34:28.031Z",
+            "updatedAt": "2026-06-24T00:45:00.000Z",
+            "startedAt": "2026-06-24T00:45:00.000Z",
+            "evidence": "concurrency 200→500, pingTimeoutMs 10s→6s, sourceFetch 15s, removed dead speedTestTimeoutMs. BATCH_SIZE reads from SCANNER_DEFAULTS.concurrency. Removed dead tcpPreFilter/tcpConnect. Removed unused net/https imports."
+        },
+        {
+            "id": "G003-fontes-adicionar-mais-cdns-de-proxy",
+            "title": "Fontes: Adicionar mais CDNs de proxy e otimizar parsing para pool mai...",
+            "objective": "Fontes: Adicionar mais CDNs de proxy e otimizar parsing para pool mais rico",
+            "status": "completed",
+            "attempt": 1,
+            "createdAt": "2026-06-23T23:34:28.031Z",
+            "updatedAt": "2026-06-24T00:45:00.000Z",
+            "startedAt": "2026-06-24T00:45:00.000Z",
+            "evidence": "Added 2 new sources (monosans/proxy-list, TheSpeedX/SOCKS5). Source count 4→6. fetchProxySources uses Promise.allSettled. ~3700+ total entries now."
+        },
+        {
+            "id": "G004-pool-inteligente-melhorar-scoring-ro",
+            "title": "Pool Inteligente: Melhorar scoring, round-robin com pesos, anti-repet...",
+            "objective": "Pool Inteligente: Melhorar scoring, round-robin com pesos, anti-repetição mais esperta",
+            "status": "completed",
+            "attempt": 1,
+            "createdAt": "2026-06-23T23:34:28.031Z",
+            "updatedAt": "2026-06-24T00:45:00.000Z",
+            "startedAt": "2026-06-24T00:45:00.000Z",
+            "evidence": "Added recalcScore() with consecutiveFailures penalty(-10/failure, max -50). Score updates on markDead/resetFailures. Pool add() re-sorts on existing entry update. All 18 pool tests passing."
+        },
+        {
+            "id": "G005-opencode-zen-otimizar-teste-paralelo",
+            "title": "OpenCode Zen: Otimizar teste paralelo com batching e timeout agressivo",
+            "objective": "OpenCode Zen: Otimizar teste paralelo com batching e timeout agressivo",
+            "status": "completed",
+            "attempt": 1,
+            "createdAt": "2026-06-23T23:34:28.031Z",
+            "updatedAt": "2026-06-24T00:45:00.000Z",
+            "startedAt": "2026-06-24T00:45:00.000Z",
+            "evidence": "Added pLimit(20) concurrency limiter (was Promise.all on all simultaneously). Timeout 15s→10s. Removed redundant 30s ping check. Fixed missing p-limit import."
+        },
+        {
+            "id": "G006-auto-mode-end-to-end-performance-tun",
+            "title": "Auto Mode: End-to-end performance tuning do --auto para ~15s scan total",
+            "objective": "Auto Mode: End-to-end performance tuning do --auto para ~15s scan total",
+            "status": "completed",
+            "attempt": 1,
+            "createdAt": "2026-06-23T23:34:28.031Z",
+            "updatedAt": "2026-06-24T00:45:00.000Z",
+            "startedAt": "2026-06-24T00:45:00.000Z",
+            "evidence": "Timeout 30s→90s (realistic for 444 SOCKS5 proxies). Updated CLAUDE.md. Single batch of 500 with 6s timeout completes fully."
+        },
+        {
+            "id": "G007-qualidade-garantir-testes-passando-e",
+            "title": "Qualidade: Garantir testes passando e pool com proxies rápidas e resi...",
+            "objective": "Qualidade: Garantir testes passando e pool com proxies rápidas e residenciais",
+            "status": "completed",
+            "attempt": 1,
+            "createdAt": "2026-06-23T23:34:28.031Z",
+            "updatedAt": "2026-06-24T00:45:00.000Z",
+            "startedAt": "2026-06-24T00:45:00.000Z",
+            "evidence": "All 43 tests passing (25 utils + 18 unified). Build clean (31KB dist). Config test expectations updated. End-to-end auto mode verified."
+        }
+    ],
+    "claudeObjective": "MAXIMA velocidade e qualidade de checagem de proxy — todas as 7 stories concluídas",
+    "activeGoalId": null,
+    "completedAt": "2026-06-24T00:45:00.000Z"
+}

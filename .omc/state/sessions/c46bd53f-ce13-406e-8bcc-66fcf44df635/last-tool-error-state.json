@@ -1,0 +1,7 @@
+{
+  "tool_name": "Bash",
+  "tool_input_preview": "{\"command\":\"pnpm tsx --test proxy-utils.test.ts 2>&1 | grep -E \\\"^(✔|✖|ℹ)\\\" && echo \\\"===DONE===\\\" && pnpm tsx --test proxy-unified.test.ts 2>&1 | grep -E \\\"^(✔|✖|ℹ)\\\">\",\"timeout\":180000,\"description\"...",
+  "error": "Exit code 2\n/bin/bash: eval: line 1: syntax error near unexpected token `newline'\n/bin/bash: eval: line 1: `pnpm tsx --test proxy-utils.test.ts 2>&1 | grep -E \"^(✔|✖|ℹ)\" && echo \"===DONE===\" && pnpm tsx --test proxy-unified.test.ts 2>&1 | grep -E \"^(✔|✖|ℹ)\">'",
+  "timestamp": "2026-06-24T01:17:20.398Z",
+  "retry_count": 1
+}

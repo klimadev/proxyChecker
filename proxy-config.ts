@@ -13,26 +13,24 @@ export const PROXY_SOURCE_URLS = [
   'https://cdn.jsdelivr.net/gh/databay-labs/free-proxy-list@main/updated_proxies.txt',
   'https://cdn.jsdelivr.net/gh/gfpcom/free-proxy-list@main/list.txt',
   'https://cdn.jsdelivr.net/gh/vakhov/fresh-proxy-list@main/http.txt',
+  // Additional sources for richer pool
+  'https://raw.githubusercontent.com/monosans/proxy-list/main/proxies/all.txt',
+  'https://raw.githubusercontent.com/TheSpeedX/SOCKS5/master/list.txt',
 ];
-
-export const SPEED_TEST_SAMPLE_SIZES = [250_000, 1_000_000] as const;
 
 export const CLOUD_PROVIDERS: readonly string[] = [
   'DigitalOcean', 'Amazon', 'Google', 'Microsoft', 'Hetzner',
   'OVH', 'Oracle', 'Linode', 'Alibaba', 'Vultr', 'Choopa',
 ];
 
-/** File path for the persistent ISP lookup cache (IP → IspInfo). */
-export const ISP_CACHE_FILE = 'isp_cache.json';
-
-/** Shared defaults for scanner operations (target, timeouts, concurrency). */
 export const SCANNER_DEFAULTS = {
   targetUrl: 'https://www.google.com',
-  concurrency: 200,
-  pingTimeoutMs: 3000,
-  speedTestTimeoutMs: 10_000,
-  latencyAttempts: 3,
-  sourceFetchTimeoutMs: 30_000,
+  /** How many proxies to test concurrently in one batch */
+  concurrency: 500,
+  /** Per-proxy ping + ISP probe timeout */
+  pingTimeoutMs: 6_000,
+  /** Timeout for fetching remote proxy source lists */
+  sourceFetchTimeoutMs: 10_000,
 } as const;
 
 export const OPENCODE_ZEN = {
@@ -40,7 +38,3 @@ export const OPENCODE_ZEN = {
   baseUrl: 'https://opencode.ai/zen/v1',
   model: 'deepseek-v4-flash-free',
 } as const;
-
-export function buildSpeedTestUrl(bytes: number): string {
-  return `https://speed.cloudflare.com/__down?bytes=${bytes}`;
-}

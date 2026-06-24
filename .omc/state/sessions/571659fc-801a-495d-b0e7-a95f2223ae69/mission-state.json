@@ -1,0 +1,87 @@
+{
+  "updatedAt": "2026-06-23T16:24:22.320Z",
+  "missions": [
+    {
+      "id": "session:571659fc-801a-495d-b0e7-a95f2223ae69:none",
+      "source": "session",
+      "name": "none",
+      "objective": "Session mission",
+      "createdAt": "2026-06-23T15:47:07.559Z",
+      "updatedAt": "2026-06-23T16:24:22.320Z",
+      "status": "done",
+      "workerCount": 2,
+      "taskCounts": {
+        "total": 2,
+        "pending": 0,
+        "blocked": 0,
+        "inProgress": 0,
+        "completed": 2,
+        "failed": 0
+      },
+      "agents": [
+        {
+          "name": "Explore:a4cb416",
+          "role": "Explore",
+          "ownership": "a4cb416da69f06435",
+          "status": "done",
+          "currentStep": null,
+          "latestUpdate": "completed",
+          "completedSummary": null,
+          "updatedAt": "2026-06-23T16:24:22.320Z"
+        },
+        {
+          "name": "Plan:a9f9ba0",
+          "role": "Plan",
+          "ownership": "a9f9ba02a699deb92",
+          "status": "done",
+          "currentStep": null,
+          "latestUpdate": "completed",
+          "completedSummary": null,
+          "updatedAt": "2026-06-23T15:55:04.681Z"
+        }
+      ],
+      "timeline": [
+        {
+          "id": "session-start:a4cb416da69f06435:2026-06-23T15:47:07.559Z",
+          "at": "2026-06-23T15:47:07.559Z",
+          "kind": "update",
+          "agent": "Explore:a4cb416",
+          "detail": "started Explore:a4cb416",
+          "sourceKey": "session-start:a4cb416da69f06435"
+        },
+        {
+          "id": "session-stop:a4cb416da69f06435:2026-06-23T15:49:10.926Z",
+          "at": "2026-06-23T15:49:10.926Z",
+          "kind": "completion",
+          "agent": "Explore:a4cb416",
+          "detail": "completed",
+          "sourceKey": "session-stop:a4cb416da69f06435"
+        },
+        {
+          "id": "session-start:a9f9ba02a699deb92:2026-06-23T15:52:28.117Z",
+          "at": "2026-06-23T15:52:28.117Z",
+          "kind": "update",
+          "agent": "Plan:a9f9ba0",
+          "detail": "started Plan:a9f9ba0",
+          "sourceKey": "session-start:a9f9ba02a699deb92"
+        },
+        {
+          "id": "session-stop:a9f9ba02a699deb92:2026-06-23T15:55:04.681Z",
+          "at": "2026-06-23T15:55:04.681Z",
+          "kind": "completion",
+          "agent": "Plan:a9f9ba0",
+          "detail": "completed",
+          "sourceKey": "session-stop:a9f9ba02a699deb92"
+        },
+        {
+          "id": "session-stop:ac20a6c6ebdebc540:2026-06-23T16:24:22.320Z",
+          "at": "2026-06-23T16:24:22.320Z",
+          "kind": "completion",
+          "agent": "Explore:a4cb416",
+          "detail": "completed",
+          "sourceKey": "session-stop:ac20a6c6ebdebc540"
+        }
+      ]
+    }
+  ]
+}

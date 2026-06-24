@@ -1,0 +1,35 @@
+{
+  "agents": [
+    {
+      "agent_id": "a1a526b7c5e9503a4",
+      "agent_type": "unknown",
+      "started_at": "2026-06-24T01:28:06.874Z",
+      "parent_mode": "none",
+      "status": "completed",
+      "completed_at": "2026-06-24T01:28:06.874Z",
+      "duration_ms": 0
+    },
+    {
+      "agent_id": "a0234be6f84cce940",
+      "agent_type": "unknown",
+      "started_at": "2026-06-24T08:52:07.218Z",
+      "parent_mode": "none",
+      "status": "completed",
+      "completed_at": "2026-06-24T08:52:07.218Z",
+      "duration_ms": 0
+    },
+    {
+      "agent_id": "a9f221bf9cabcf9c2",
+      "agent_type": "unknown",
+      "started_at": "2026-06-24T09:13:19.338Z",
+      "parent_mode": "none",
+      "status": "completed",
+      "completed_at": "2026-06-24T09:13:19.338Z",
+      "duration_ms": 0
+    }
+  ],
+  "total_spawned": 0,
+  "total_completed": 3,
+  "total_failed": 0,
+  "last_updated": "2026-06-24T09:13:19.453Z"
+}

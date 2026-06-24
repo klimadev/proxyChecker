@@ -1,20 +1,17 @@
 import { ProxyAgent } from 'undici';
 import { SocksProxyAgent } from 'socks-proxy-agent';
-import fs from 'node:fs/promises';
 import http from 'node:http';
 import https from 'node:https';
 import pLimit from 'p-limit';
 import { probeViaIpApi, type ProxyFetch } from './proxy-probe.js';
-import { type ProxyResult, type ScoredProxyResult } from './proxy-results.js';
+import type { ProxyResult, ProxyTestOutcome } from './proxy-results.js';
 import { normalizeProxySourceEntries } from './proxy-source.js';
 import {
   CLOUD_PROVIDERS,
-  ISP_CACHE_FILE,
   PROXY_SOURCE_URLS,
   SCANNER_DEFAULTS,
   type Protocol,
 } from './proxy-config.js';
-import { readProxyResults } from './proxy-storage.js';
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -56,6 +53,7 @@ function socksFetch(
   agent: http.Agent,
   init?: RequestInit,
   rejectUnauthorized = false,
+  timeoutMs?: number,
 ): Promise<Response> {
   const parsed = new URL(url);
   const mod = parsed.protocol === 'https:' ? https : http;
@@ -69,6 +67,14 @@ function socksFetch(
       headers['Content-Length'] = String(bodyData.length);
     }
 
+    // ── Hard timeout guard ──
+    // setTimeout + req.destroy() at the Promise level ensures the request is
+    // killed at timeoutMs regardless of whether the SOCKS handshake, the TCP
+    // connection, or the proxy agent is stuck. Doesn't depend on signal
+    // propagation or socket events — works for every failure mode.
+    const guard = timeoutMs ? setTimeout(() => req.destroy(new Error('timeout')), timeoutMs) : undefined;
+    const disarm = () => clearTimeout(guard);
+
     const req = mod.request(
       parsed,
       {
@@ -79,6 +85,7 @@ function socksFetch(
         rejectUnauthorized,
       },
       (res) => {
+        disarm();
         const chunks: Buffer[] = [];
         res.on('data', (chunk: Buffer) => chunks.push(chunk));
         res.on('end', () => {
@@ -111,6 +118,7 @@ function socksFetch(
     );
 
     req.on('error', (err) => {
+      disarm();
       if ((err as NodeJS.ErrnoException).code === 'ECONNRESET' ||
           (err as NodeJS.ErrnoException).code === 'ETIMEDOUT' ||
           (err as NodeJS.ErrnoException).code === 'ECONNREFUSED') {
@@ -120,6 +128,34 @@ function socksFetch(
         reject(err);
       }
     });
+
+    req.on('close', disarm);
+    req.on('finish', disarm);
+
+    // Abort signal: kills the request + underlying socket during SOCKS handshake
+    const signal = init?.signal as AbortSignal | undefined;
+    if (signal) {
+      if (signal.aborted) {
+        req.destroy(signal.reason instanceof Error ? signal.reason : new DOMException('Aborted', 'AbortError'));
+      } else {
+        signal.addEventListener('abort', () => {
+          req.destroy(signal.reason instanceof Error ? signal.reason : new DOMException('Aborted', 'AbortError'));
+        }, { once: true });
+      }
+    }
+
+    // Socket timeout: safety net for unresponsive SOCKS handshakes
+    // (fires after the socket is assigned — only covers the HTTP phase)
+    if (timeoutMs) {
+      req.on('socket', (socket) => {
+        if (socket.connecting || socket.readyState !== 'open') {
+          socket.setTimeout(timeoutMs);
+          socket.on('timeout', () => {
+            req.destroy(new Error('timeout'));
+          });
+        }
+      });
+    }
 
     if (bodyData) {
       req.write(bodyData);
@@ -160,9 +196,9 @@ export function createConnector(proxyUrl: string, rejectUnauthorized = false, ti
   const timeout = timeoutMs ?? SCANNER_DEFAULTS.pingTimeoutMs;
 
   if (proxyUrl.startsWith('socks')) {
-    const agent = new SocksProxyAgent(proxyUrl, { timeout });
+    const agent = new SocksProxyAgent(proxyUrl, { timeout, connectTimeout: timeout });
     return {
-      fetch: (url, init) => socksFetch(url, agent, init, rejectUnauthorized),
+      fetch: (url, init) => socksFetch(url, agent, init, rejectUnauthorized, timeout),
       close: () => agent.destroy(),
     };
   }
@@ -208,9 +244,6 @@ const ispQueue = pLimit(45);
  * @param skipRateLimit – If `true`, the direct fallback skips the rate-limit.
  */
 export async function checkISP(ip: string, proxyFetch?: ProxyFetch, skipRateLimit = false): Promise<IspInfo> {
-  // ── Ensure persistent cache is loaded ──
-  await loadISPCache();
-
   // ── Cache hit ──
   const cached = ispCache.get(ip);
   if (cached) return cached;
@@ -264,51 +297,6 @@ async function checkISPdirect(ip: string, skipRateLimit = false): Promise<IspInf
     ispCache.set(ip, data);
     return data;
   });
-}
-
-// ── Persistent ISP Cache ────────────────────────────────────────────────────────
-
-/** Whether `ispCache` has been loaded from disk this session. */
-let ispCacheLoaded = false;
-
-/**
- * Load the persistent ISP cache from disk into the in-memory map.
- *
- * Safe to call multiple times — only loads once.
- */
-export async function loadISPCache(): Promise<void> {
-  if (ispCacheLoaded) return;
-  ispCacheLoaded = true;
-
-  try {
-    const raw = await fs.readFile(ISP_CACHE_FILE, 'utf8');
-    const parsed = JSON.parse(raw) as Record<string, IspInfo>;
-    for (const [ip, info] of Object.entries(parsed)) {
-      ispCache.set(ip, info);
-    }
-  } catch (err) {
-    // ENOENT → first run, nothing to load. Other errors are harmless.
-    if ((err as NodeJS.ErrnoException).code !== 'ENOENT') {
-      console.warn(`⚠️  Ignoring corrupt ISP cache (${ISP_CACHE_FILE}): ${(err as Error).message}`);
-    }
-  }
-}
-
-/**
- * Persist the in-memory ISP cache to disk so future scans can read it.
- *
- * Call this once at the end of a scan to save newly-discovered IPs.
- */
-export async function saveISPCache(): Promise<void> {
-  try {
-    const obj: Record<string, IspInfo> = {};
-    for (const [ip, info] of ispCache) {
-      obj[ip] = info;
-    }
-    await fs.writeFile(ISP_CACHE_FILE, JSON.stringify(obj, null, 2), 'utf8');
-  } catch (err) {
-    console.warn(`⚠️  Could not save ISP cache: ${(err as Error).message}`);
-  }
 }
 
 // ── History-based Prioritisation ────────────────────────────────────────────────
@@ -402,89 +390,51 @@ export function classifyCloud(geoData: IspInfo): boolean {
 
 // ── Source Fetching ────────────────────────────────────────────────────────────
 
-/** CDN URL that aggregates several free proxy lists. */
+/**
+ * CDN URL that aggregates several free proxy lists.
+ */
 const AGGREGATE_SOURCE_URL =
   'https://cdn.jsdelivr.net/gh/proxifly/free-proxy-list@main/proxies/all/data.txt';
-
-/** Timeout for fetching a source list through a cached proxy. */
-const PROXY_FETCH_TIMEOUT_MS = 15_000;
-
-/**
- * Try to fetch a URL using the best proxies from a previous scan as tunnels.
- *
- * Each proxy is a different IP origin, so we avoid IP-based blocking and
- * distribute the load. Falls back to a direct fetch when no cached proxies
- * are available or all proxy attempts fail.
- */
-async function fetchWithProxyFallback(url: string, directTimeoutMs: number): Promise<string> {
-  // ── Attempt #1: via cached proxies (uses createConnector for native perf) ──
-  try {
-    const cached = await readProxyResults('./bons_proxies.json');
-    const httpProxies = cached.filter(p => p.proxy.startsWith('http'));
-    const topProxies = httpProxies.sort((a, b) => (b.score ?? 0) - (a.score ?? 0)).slice(0, 5);
-
-    if (topProxies.length > 0) {
-      const fetches = topProxies.map(p => {
-        const connector = createConnector(p.proxy);
-        if (!connector) throw new Error(`unsupported proxy: ${p.proxy}`);
-        const { fetch: pf, close } = connector;
-        return pf(url, { signal: AbortSignal.timeout(PROXY_FETCH_TIMEOUT_MS) }).finally(close);
-      });
-
-      return await Promise.any(fetches);
-    }
-  } catch {
-    // All proxies failed or no cached proxies → fall through to direct.
-  }
-
-  // ── Attempt #2: direct fetch ──
-  const res = await fetch(url, { signal: AbortSignal.timeout(directTimeoutMs) });
-  return res.text();
-}
 
 /**
  * Fetch, parse, and deduplicate proxies from all configured source URLs.
  *
- * First tries to use cached proxies from a previous scan as tunnels (avoids
- * IP-based blocking). Falls back to a direct parallel fetch if that fails.
- *
- * Every `fetch` call is protected by `sourceFetchTimeoutMs` (default 30 s).
+ * Fetches the aggregate URL and all configured sources in parallel.
+ * Every `fetch` is protected by `sourceFetchTimeoutMs`.
+ * If the aggregate fails, data from the other sources is still used.
  */
 export async function fetchProxySources(): Promise<string[]> {
-  const directTimeout = SCANNER_DEFAULTS.sourceFetchTimeoutMs;
+  const fetchOpts = { signal: AbortSignal.timeout(SCANNER_DEFAULTS.sourceFetchTimeoutMs) };
 
-  try {
-    const text = await fetchWithProxyFallback(AGGREGATE_SOURCE_URL, directTimeout);
-    return normalizeProxySourceEntries(text);
-  } catch {
-    // Fallback: fetch all 5 sources in parallel directly.
-    const fetchOpts = { signal: AbortSignal.timeout(directTimeout) };
+  const results = await Promise.allSettled(
+    [AGGREGATE_SOURCE_URL, ...PROXY_SOURCE_URLS].map(url =>
+      fetch(url, fetchOpts).then(r => r.text()),
+    ),
+  );
 
-    const [aggregate, ...sources] = await Promise.all([
-      fetch(AGGREGATE_SOURCE_URL, fetchOpts).then(r => r.text()),
-      ...PROXY_SOURCE_URLS.map(url => fetch(url, fetchOpts).then(r => r.text())),
-    ]);
+  const texts = results
+    .filter(r => r.status === 'fulfilled')
+    .map(r => (r as PromiseFulfilledResult<string>).value);
 
-    return normalizeProxySourceEntries([aggregate, ...sources].join('\n'));
+  if (texts.length === 0) {
+    throw new Error('Todas as fontes de proxy falharam');
   }
+
+  return normalizeProxySourceEntries(texts.join('\n'));
 }
 
 // ── Shared Proxy Test ──────────────────────────────────────────────────────────
 
 /**
- * Test a single proxy: measure connectivity + latency via ipify, look up ISP
- * and geo, classify as cloud or residential, and return a scored result.
+ * Test a single proxy: measure connectivity + latency via ip-api, look up ISP
+ * and geo, classify as cloud or residential.
  *
- * Returns `null` when the proxy is unreachable, unsupported, or excluded by
- * `includeCloud`.
+ * Returns a `ProxyTestOutcome` with an explicit `reason` — every proxy either
+ * passes (reason === 'passed') or fails with a descriptive cause.
  *
- * ### What changed (fast-path refactor):
- * - Removed the download-speed test (3× HEAD + Cloudflare download)
- * - Merged connectivity + latency into a single ipify GET
- * - Score is now latency‑only (ping → 0–100)
- * - HTTP/S proxies use undici ProxyAgent (native C++) instead of https-proxy-agent
+ * Always returns an outcome object, never null/undefined.
  */
-export async function testProxy(options: TestProxyOptions): Promise<ProxyResult | null> {
+export async function testProxy(options: TestProxyOptions): Promise<ProxyTestOutcome> {
   const { proxyStr, isTestMode, includeCloud } = options;
 
   let formattedProxy = proxyStr;
@@ -492,23 +442,28 @@ export async function testProxy(options: TestProxyOptions): Promise<ProxyResult 
     formattedProxy = `http://${formattedProxy}`;
   }
 
-  const connector = createConnector(formattedProxy);
-  if (!connector) return null;
+  const connector = createConnector(formattedProxy, false, options.probeTimeoutMs ?? SCANNER_DEFAULTS.pingTimeoutMs);
+  if (!connector) {
+    return { proxy: proxyStr, passed: false, reason: 'Falha ao criar conector — protocolo não suportado' };
+  }
 
   try {
     // ── Protocol filter ──
     if (options.acceptedProtocols) {
       const scheme = formattedProxy.split('://')[0]?.toLowerCase() as Protocol;
-      if (!options.acceptedProtocols.has(scheme)) return null;
+      if (!options.acceptedProtocols.has(scheme)) {
+        return { proxy: proxyStr, passed: false, reason: `Protocolo ${scheme} não está nos aceitos` };
+      }
     }
 
     // ── Teste unificado: ip-api pelo proxy (latencia + IP + ISP, 1 request) ──
     if (isTestMode) console.log('📡 Testando:', formattedProxy);
-    const probe = await probeViaIpApi(connector.fetch, options.probeTimeoutMs ?? 5_000);
+    const probe = await probeViaIpApi(connector.fetch, options.probeTimeoutMs ?? SCANNER_DEFAULTS.pingTimeoutMs);
 
     if (!probe.ok) {
       if (isTestMode) console.log('❌', probe.error);
-      return null;
+      const reason = mapProbeError(probe.error);
+      return { proxy: formattedProxy, passed: false, reason };
     }
 
     if (isTestMode) console.log('✅', probe.ip, '·', probe.ping + 'ms ·', probe.isp, '(' + probe.country + ')');
@@ -520,22 +475,37 @@ export async function testProxy(options: TestProxyOptions): Promise<ProxyResult 
       city: probe.city || '',
       status: 'ok',
     });
-    if (!includeCloud && isCloud) return null;
+    if (!includeCloud && isCloud) {
+      return { proxy: formattedProxy, passed: false, reason: `Proxy de datacenter/cloud (${probe.isp || 'desconhecido'}) — apenas residenciais` };
+    }
 
     return {
       proxy: formattedProxy,
+      passed: true,
+      reason: 'passed',
       ping: probe.ping,
-      p95Ping: probe.ping,
-      successRate: 1,
-      mbps: 0,
       isp: probe.isp || 'Unknown',
       country: probe.country || 'Unknown',
-      ...(includeCloud ? { isCloud } : { isResidential: !isCloud }),
+      isCloud,
+      isResidential: !isCloud,
     };
   } catch (e) {
-    if (isTestMode) console.log(`❌ Erro: ${(e as Error).message}`);
-    return null;
+    const msg = e instanceof Error ? e.message : String(e);
+    if (isTestMode) console.log(`❌ Erro: ${msg}`);
+    return { proxy: formattedProxy, passed: false, reason: `Erro interno: ${msg}` };
   } finally {
     connector.close();
   }
+}
+
+/** Map ip-api probe errors to cleaner user-facing reasons. */
+function mapProbeError(error: string | undefined): string {
+  if (!error) return 'Falha no probe — sem resposta';
+  if (error.includes('timed out') || error.includes('AbortError') || error.includes('timeout')) return `timeout (${SCANNER_DEFAULTS.pingTimeoutMs / 1000}s)`;
+  if (error.includes('ECONNREFUSED')) return 'Conexão recusada';
+  if (error.includes('ENOTFOUND') || error.includes('DNS')) return 'Falha de DNS';
+  if (error.includes('ECONNRESET')) return 'Conexão resetada';
+  if (error.includes('ip-api fail')) return 'ip-api rejeitou (IP inválido ou rate limit)';
+  if (error.startsWith('HTTP ')) return error;
+  return error.length > 80 ? error.slice(0, 80) + '…' : error;
 }
