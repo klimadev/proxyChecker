@@ -21,6 +21,7 @@
   "dependencies": {
     "@clack/prompts": "^1.5.1",
     "p-limit": "^5.0.0",
+    "socks": "^2.8.9",
     "socks-proxy-agent": "^8.0.0",
     "undici": "^8.4.1"
   }

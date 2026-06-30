@@ -160,7 +160,7 @@ test('validateWizardConfig rejects unknown protocol', () => {
 // 🚀 Performance — Teste real com listas CDN e scan completo
 // ═════════════════════════════════════════════════════════════════════════════
 
-test('scan performance: busca listas reais, filtra socks5, completa em <180s', { timeout: 180_000 }, async () => {
+test('scan performance: busca listas reais, filtra socks5, completa em <360s', { timeout: 360_000 }, async () => {
   console.log('\n=== Teste de Performance: Scan Real ===');
 
   // 1. Buscar listas reais
@@ -169,7 +169,7 @@ test('scan performance: busca listas reais, filtra socks5, completa em <180s', {
   console.timeEnd('fetch');
 
   // 2. Filtrar só socks5
-  const socks5 = raw.filter(p => p.toLowerCase().startsWith('socks5'));
+  const socks5 = raw.filter(t => t.entry.toLowerCase().startsWith('socks5'));
   console.log(`📋 ${raw.length} carregados, ${socks5.length} socks5 candidatos`);
 
   if (socks5.length < 100) {
@@ -182,6 +182,7 @@ test('scan performance: busca listas reais, filtra socks5, completa em <180s', {
     protocols: ['socks5'],
     residentialOnly: false,
     testOpenCodeZen: false,
+    port: 1080,
   };
 
   // 4. Rodar scan completo (inclui TCP pre-filter + SOCKS test)

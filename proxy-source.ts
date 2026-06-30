@@ -28,8 +28,24 @@ export function normalizeProxyEntry(input: string): string | null {
 }
 
 export function normalizeProxySourceEntries(rawSource: string): string[] {
+  return normalizeProxySourceEntriesTagged(rawSource).map(e => e.entry);
+}
+
+export interface TaggedEntry {
+  entry: string;
+  source: string;
+}
+
+/**
+ * Same as normalizeProxySourceEntries, but tags each entry with the provider
+ * it came from so the TUI can show "this proxy is from proxyscrape-v4".
+ */
+export function normalizeProxySourceEntriesTagged(
+  rawSource: string,
+  source: string = 'unknown',
+): TaggedEntry[] {
   const seen = new Set<string>();
-  const entries: string[] = [];
+  const entries: TaggedEntry[] = [];
 
   for (const chunk of rawSource.split(/\r?\n|,/)) {
     const normalized = normalizeProxyEntry(chunk);
@@ -39,7 +55,7 @@ export function normalizeProxySourceEntries(rawSource: string): string[] {
     }
 
     seen.add(normalized);
-    entries.push(normalized);
+    entries.push({ entry: normalized, source });
   }
 
   return entries;

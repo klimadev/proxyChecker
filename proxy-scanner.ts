@@ -5,7 +5,7 @@ import https from 'node:https';
 import pLimit from 'p-limit';
 import { probeViaIpApi, type ProxyFetch } from './proxy-probe.js';
 import type { ProxyResult, ProxyTestOutcome } from './proxy-results.js';
-import { normalizeProxySourceEntries } from './proxy-source.js';
+import { normalizeProxySourceEntriesTagged, type TaggedEntry } from './proxy-source.js';
 import {
   CLOUD_PROVIDERS,
   PROXY_SOURCE_URLS,
@@ -206,7 +206,11 @@ export function createConnector(proxyUrl: string, rejectUnauthorized = false, ti
   if (proxyUrl.startsWith('http')) {
     // undici's ProxyAgent handles both HTTP and HTTPS targets through
     // HTTP CONNECT tunnels — native C++, less JS overhead.
-    const dispatcher = new ProxyAgent(proxyUrl);
+    // Pass requestTls so cert validation works for HTTPS targets.
+    const dispatcher = new ProxyAgent({
+      uri: proxyUrl,
+      requestTls: { rejectUnauthorized },
+    });
     return {
       fetch: (url, init) => fetch(url, { ...init, dispatcher }),
       close: () => dispatcher.close(),
@@ -391,36 +395,39 @@ export function classifyCloud(geoData: IspInfo): boolean {
 // ── Source Fetching ────────────────────────────────────────────────────────────
 
 /**
- * CDN URL that aggregates several free proxy lists.
- */
-const AGGREGATE_SOURCE_URL =
-  'https://cdn.jsdelivr.net/gh/proxifly/free-proxy-list@main/proxies/all/data.txt';
-
-/**
  * Fetch, parse, and deduplicate proxies from all configured source URLs.
  *
- * Fetches the aggregate URL and all configured sources in parallel.
- * Every `fetch` is protected by `sourceFetchTimeoutMs`.
- * If the aggregate fails, data from the other sources is still used.
+ * Fetches every source in parallel (Promise.allSettled), so a single failure
+ * doesn't kill the rest. Every fetch is protected by `sourceFetchTimeoutMs`.
+ * Each entry is tagged with the provider it came from so the TUI can show
+ * "this proxy is from proxyscrape-v4", "from gfpcom-s5", etc.
  */
-export async function fetchProxySources(): Promise<string[]> {
+export async function fetchProxySources(): Promise<TaggedEntry[]> {
   const fetchOpts = { signal: AbortSignal.timeout(SCANNER_DEFAULTS.sourceFetchTimeoutMs) };
 
+  const sources = PROXY_SOURCE_URLS;
   const results = await Promise.allSettled(
-    [AGGREGATE_SOURCE_URL, ...PROXY_SOURCE_URLS].map(url =>
-      fetch(url, fetchOpts).then(r => r.text()),
+    sources.map(src =>
+      fetch(src.url, fetchOpts).then(r => r.text()),
     ),
   );
 
-  const texts = results
-    .filter(r => r.status === 'fulfilled')
-    .map(r => (r as PromiseFulfilledResult<string>).value);
+  const tagged: TaggedEntry[] = [];
+  results.forEach((r, i) => {
+    if (r.status !== 'fulfilled') return;
+    // ponytail: avoid `push(...huge)` — gfpcom-s5 has ~470k entries per source,
+    // spread on push blows the call stack.
+    const entries = normalizeProxySourceEntriesTagged(r.value, sources[i].provider);
+    for (const e of entries) tagged.push(e);
+  });
 
-  if (texts.length === 0) {
+  if (tagged.length === 0) {
     throw new Error('Todas as fontes de proxy falharam');
   }
 
-  return normalizeProxySourceEntries(texts.join('\n'));
+  // Dedupe across sources — first-seen provider wins (more reliable: jsdelivr CDN before raw github).
+  const seen = new Set<string>();
+  return tagged.filter(t => (seen.has(t.entry) ? false : (seen.add(t.entry), true)));
 }
 
 // ── Shared Proxy Test ──────────────────────────────────────────────────────────
@@ -477,6 +484,26 @@ export async function testProxy(options: TestProxyOptions): Promise<ProxyTestOut
     });
     if (!includeCloud && isCloud) {
       return { proxy: formattedProxy, passed: false, reason: `Proxy de datacenter/cloud (${probe.isp || 'desconhecido'}) — apenas residenciais` };
+    }
+
+    // ── HTTPS Reachability: test proxy can reach real-world HTTPS sites ──
+    // Probes both web.whatsapp.com and ipify API — both must respond for proxy to be OK.
+    const httpsConn = createConnector(formattedProxy, true, SCANNER_DEFAULTS.pingTimeoutMs);
+    if (httpsConn) {
+      try {
+        const [whatsappOk, ipifyOk] = await Promise.all([
+          httpsConn.fetch('https://web.whatsapp.com', { signal: AbortSignal.timeout(4_000) }).then(r => r.ok).catch(() => false),
+          httpsConn.fetch('https://api.ipify.org', { signal: AbortSignal.timeout(4_000) }).then(r => r.ok).catch(() => false),
+        ]);
+        if (!whatsappOk) {
+          return { proxy: formattedProxy, passed: false, reason: 'HTTPS: web.whatsapp.com não respondeu' };
+        }
+        if (!ipifyOk) {
+          return { proxy: formattedProxy, passed: false, reason: 'HTTPS: api.ipify.org não respondeu' };
+        }
+      } finally {
+        httpsConn.close();
+      }
     }
 
     return {

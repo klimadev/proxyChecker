@@ -14,6 +14,9 @@ importers:
       p-limit:
         specifier: ^5.0.0
         version: 5.0.0
+      socks:
+        specifier: ^2.8.9
+        version: 2.8.9
       socks-proxy-agent:
         specifier: ^8.0.0
         version: 8.0.5
