@@ -76,7 +76,7 @@ User → Wizard (@clack/prompts)
          ├── filtro residencial
          └── Resultado individual com motivo explícito 🟢/🔴
 
-     → [OpenCode Zen] (one-time, só se ativado)
+     → [OpenCode Zen] (cíclico, substitui scan timer)
          └── Testa cada proxy com chat completions real em paralelo
          └── Descarta com motivo explícito
 
@@ -99,7 +99,7 @@ User → Wizard (@clack/prompts)
 - `p-limit` controls concurrency
 - Supports HTTP, HTTPS, SOCKS4, and SOCKS5 proxies (upstream)
 - SOCKS5 server (inbound) only — translates to upstream SOCKS5
-- OpenCode Zen test é one-time na inicialização para evitar loop infinito
+- OpenCode Zen test é cíclico (contínuo), rescan on-demand quando pool degrada
 - Pool 100% in-memory, sem persistência JSON
 - Score baseado em ping + penalidade por falhas consecutivas para ranking
 - `--auto` flag pula o wizard (socks5 + OpenCode Zen, timeout 90s) — pra IA testar

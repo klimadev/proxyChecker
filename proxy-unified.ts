@@ -252,7 +252,7 @@ export async function runWizard(): Promise<WizardConfig> {
   p.note(
     `Protocolos:       ${protocolValues.join(', ')}\n` +
     `Residenciais?     ${residentialOnly ? 'Sim' : 'Não'}\n` +
-    `OpenCode Zen?     ${testOpenCodeZen ? 'Sim (one-time)' : 'Não'}\n` +
+    `OpenCode Zen?     ${testOpenCodeZen ? 'Sim (contínuo)' : 'Não'}\n` +
     `Porta SOCKS5:     ${portInput}`,
     'Resumo',
   );
@@ -368,7 +368,7 @@ export async function runScan(config: WizardConfig, pool: ProxyPool, isInitial =
 }
 
 // ═════════════════════════════════════════════════════════════════════════════
-// OpenCode Zen — Teste one-time com modelo real (paralelo, 100/s)
+// OpenCode Zen — Teste com modelo real (paralelo, 20/s)
 // ═════════════════════════════════════════════════════════════════════════════
 
 export async function runOpenCodeZenTest(pool: ProxyPool): Promise<void> {
@@ -880,6 +880,28 @@ export async function backgroundScan(config: WizardConfig, pool: ProxyPool): Pro
 }
 
 // ═════════════════════════════════════════════════════════════════════════════
+// OpenCode Cycle — qualidade contínua + rescan on-demand
+// ═════════════════════════════════════════════════════════════════════════════
+
+export async function openCodeCycle(cfg: WizardConfig, pool: ProxyPool): Promise<void> {
+  const before = pool.getAliveCount();
+  if (before === 0) {
+    console.error('[opencode] Pool vazia — acionando rescan...');
+    await backgroundScan(cfg, pool);
+    return;
+  }
+
+  await runOpenCodeZenTest(pool);
+  const after = pool.getAliveCount();
+
+  // ponytail: rescan on-demand se pool degradou muito
+  if (after < 2 || (before > 5 && after < before * 0.3)) {
+    console.error(`[opencode] Pool degradou (${before}→${after}) — acionando rescan...`);
+    await backgroundScan(cfg, pool);
+  }
+}
+
+// ═════════════════════════════════════════════════════════════════════════════
 // Main
 // ═════════════════════════════════════════════════════════════════════════════
 
@@ -907,23 +929,26 @@ async function main(): Promise<void> {
     console.error('\n❌ Nenhuma proxy encontrada após retry. Iniciando server com fallback direto.');
   }
 
-  // Phase 2: OpenCode Zen (one-time)
-  if (cfg.testOpenCodeZen && pool.getAliveCount() > 0) {
-    await runOpenCodeZenTest(pool);
-  }
-
-  // Phase 3: Start SOCKS5 server
+  // Phase 2: Start SOCKS5 server
   const server = startServer(pool, cfg.port);
 
-  // Phase 4: Runtime — health check + background scan
+  // Phase 3: Runtime — health check + [opencode/scan]
   const CHECK_INTERVAL = Number(process.env.CHECK_INTERVAL) || 60_000;
-  const SCAN_INTERVAL = Number(process.env.SCAN_INTERVAL) || 600_000;
 
   setInterval(() => healthCheck(pool), CHECK_INTERVAL);
-  setInterval(() => backgroundScan(cfg, pool), SCAN_INTERVAL);
 
-  if (dashboard.enabled) dashboard.event(`🔧 Health: ${CHECK_INTERVAL / 1000}s · Scan: ${SCAN_INTERVAL / 1000}s`);
-  else console.log(`\n🔧 Health check a cada ${CHECK_INTERVAL / 1000}s, scan a cada ${SCAN_INTERVAL / 1000}s`);
+  if (cfg.testOpenCodeZen) {
+    const OC_INTERVAL = Math.max(CHECK_INTERVAL * 3, 180_000);
+    setInterval(() => openCodeCycle(cfg, pool), OC_INTERVAL);
+    openCodeCycle(cfg, pool); // first cycle imediato
+    if (dashboard.enabled) dashboard.event(`🔧 Health: ${CHECK_INTERVAL / 1000}s · OpenCode: ${OC_INTERVAL / 1000}s`);
+    else console.log(`\n🔧 Health check a cada ${CHECK_INTERVAL / 1000}s, OpenCode a cada ${OC_INTERVAL / 1000}s`);
+  } else {
+    const SCAN_INTERVAL = Number(process.env.SCAN_INTERVAL) || 600_000;
+    setInterval(() => backgroundScan(cfg, pool), SCAN_INTERVAL);
+    if (dashboard.enabled) dashboard.event(`🔧 Health: ${CHECK_INTERVAL / 1000}s · Scan: ${SCAN_INTERVAL / 1000}s`);
+    else console.log(`\n🔧 Health check a cada ${CHECK_INTERVAL / 1000}s, scan a cada ${SCAN_INTERVAL / 1000}s`);
+  }
 
   const shutdown = () => {
     dashboard.destroy();
