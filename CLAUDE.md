@@ -35,6 +35,8 @@ pnpm tsx proxy-unified.ts --auto
 | `PORT` | `1080` | SOCKS5 server listen port |
 | `CHECK_INTERVAL` | `30000` | Health check interval in ms |
 | `SCAN_INTERVAL` | `600000` | Full background scan interval in ms |
+| `PROXY_USER` | `opencode` | SOCKS5 server username (RFC 1929). Default `opencode`. Override via env var. |
+| `PROXY_PASS` | `zen2026` | SOCKS5 server password (RFC 1929). Default `zen2026`. Override via env var. Auth sempre ativa (default ou custom). |
 
 ## Architecture
 
@@ -99,6 +101,7 @@ User → Wizard (@clack/prompts)
 - `p-limit` controls concurrency
 - Supports HTTP, HTTPS, SOCKS4, and SOCKS5 proxies (upstream)
 - SOCKS5 server (inbound) only — translates to upstream SOCKS5
+- SOCKS5 inbound sempre exige user/pass (RFC 1929). Default `opencode`/`zen2026`, override via `PROXY_USER`/`PROXY_PASS`.
 - OpenCode Zen test é cíclico (contínuo), rescan on-demand quando pool degrada
 - Pool 100% in-memory, sem persistência JSON
 - Score baseado em ping + penalidade por falhas consecutivas para ranking

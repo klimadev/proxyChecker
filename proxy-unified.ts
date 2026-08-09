@@ -622,6 +622,49 @@ const SOCKS5_ATYP_IPV6 = 0x04;
 const SOCKS5_REP_SUCCESS = 0x00;
 const SOCKS5_REP_GENERAL = 0x01;
 
+// ── Auth (RFC 1929) — sempre ativa. Creds default ou via env vars PROXY_USER / PROXY_PASS ──
+const SOCKS5_METHOD_USER_PASS = 0x02;
+const SOCKS5_METHOD_NO_ACCEPTABLE = 0xFF;
+
+// Auth default (RFC 1929): usada quando PROXY_USER/PROXY_PASS não setados.
+// Fácil de lembrar, mas não-trivial o suficiente pra scanner casual.
+const DEFAULT_AUTH_USER = 'opencode';
+const DEFAULT_AUTH_PASS = 'zen2026';
+
+function getAuthCredentials(): { user: string; pass: string } {
+  const user = process.env.PROXY_USER ?? DEFAULT_AUTH_USER;
+  const pass = process.env.PROXY_PASS ?? DEFAULT_AUTH_PASS;
+  return { user, pass };
+}
+
+function doUserPassAuth(buf: Buffer): boolean {
+  // RFC 1929: VER(1=0x01) ULEN(1) UNAME(ULEN) PLEN(1) PASSWD(PLEN)
+  // Layout: [VER, ULEN, ...UNAME(ulen), PLEN, ...PASSWD(plen)]
+  // Tamanho mínimo = 2 + ulen + 1 + plen
+  if (buf.length < 2 || buf[0] !== 0x01) return false;
+  const ulen = buf[1];
+  // Precisa pelo menos: VER(1) + ULEN(1) + UNAME(ulen) + PLEN(1) = 2 + ulen + 1
+  if (buf.length < 2 + ulen + 1) return false;
+  const user = buf.subarray(2, 2 + ulen).toString('utf8');
+  const plen = buf[2 + ulen];
+  // Precisa: VER(1) + ULEN(1) + UNAME(ulen) + PLEN(1) + PASSWD(plen) = 2 + ulen + 1 + plen
+  if (buf.length < 2 + ulen + 1 + plen) return false;
+  const pass = buf.subarray(3 + ulen, 3 + ulen + plen).toString('utf8');
+  const creds = getAuthCredentials();
+  if (!creds) return false;
+  // constant-time compare evita timing attack
+  const userOk = user.length === creds.user.length && timingSafeEqual(user, creds.user);
+  const passOk = pass.length === creds.pass.length && timingSafeEqual(pass, creds.pass);
+  return userOk && passOk;
+}
+
+function timingSafeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
 const activeSockets = new Set<net.Socket>();
 
 export function startServer(pool: ProxyPool, port = 1080): net.Server {
@@ -639,83 +682,36 @@ export function startServer(pool: ProxyPool, port = 1080): net.Server {
 
       addConnEvent({ connId, ts: Date.now(), type: 'connect' });
 
-      // Respond: no auth
-      clientSock.write(Buffer.from([SOCKS5_VERSION, 0x00]));
+      // ── Method negotiation (RFC 1928 + 1929) ──
+      // Auth sempre exigida (creds default ou via env)
+      // Checa se cliente oferece user/pass (0x02) entre métodos
+      const nmethods = handshake[1];
+      const methods = handshake.subarray(2, 2 + nmethods);
+      const offersUserPass = methods.includes(SOCKS5_METHOD_USER_PASS);
 
-      clientSock.once('data', async (request: Buffer) => {
-        if (request.length < 7) {
-          sendReply(clientSock, SOCKS5_REP_GENERAL);
+      if (!offersUserPass) {
+        // Nenhum método aceitável
+        clientSock.write(Buffer.from([SOCKS5_VERSION, SOCKS5_METHOD_NO_ACCEPTABLE]));
+        clientSock.destroy();
+        activeSockets.delete(clientSock);
+        return;
+      }
+
+      // Seleciona user/pass
+      clientSock.write(Buffer.from([SOCKS5_VERSION, SOCKS5_METHOD_USER_PASS]));
+
+      // Próximo pacote = sub-negociação user/pass (RFC 1929)
+      clientSock.once('data', async (authBuf: Buffer) => {
+        if (!doUserPassAuth(authBuf)) {
+          // Resposta auth: VER(0x01) STATUS(0x01=failed)
+          clientSock.write(Buffer.from([0x01, 0x01]));
+          clientSock.destroy();
+          activeSockets.delete(clientSock);
           return;
         }
-
-        const cmd = request[1];
-        if (cmd !== SOCKS5_CMD_CONNECT) {
-          sendReply(clientSock, SOCKS5_REP_GENERAL);
-          return;
-        }
-
-        const targetHost = readTargetHost(request);
-        const targetPort = request.readUInt16BE(request.length - 2);
-
-        if (!targetHost) {
-          sendReply(clientSock, SOCKS5_REP_GENERAL);
-          return;
-        }
-
-        const targetStr = `${targetHost}:${targetPort}`;
-        addConnEvent({ connId, ts: Date.now(), type: 'target', target: targetStr });
-
-        const MAX_PROXY_RETRIES = 3;
-        let proxyUrl = pool.next();
-        let retries = 0;
-        const tried = new Set<string>();
-        let connected = false;
-
-        while (proxyUrl && retries < MAX_PROXY_RETRIES) {
-          if (tried.has(proxyUrl)) break; // já tentou todos
-          tried.add(proxyUrl);
-          retries++;
-
-          addConnEvent({ connId, ts: Date.now(), type: 'proxy_try', proxy: proxyUrl });
-
-          try {
-            const upstream = await proxyConnect(proxyUrl, targetHost, targetPort, 10_000);
-            sendReply(clientSock, SOCKS5_REP_SUCCESS);
-            forwardSockets(clientSock, upstream);
-            pool.resetFailures(proxyUrl);
-            const elapsed = Date.now() - connStartedAt;
-            addConnEvent({ connId, ts: Date.now(), type: 'proxy_ok', proxy: proxyUrl, ms: elapsed });
-            const source = pool.getEntry(proxyUrl)?.source;
-            dashboard.push({ connId, target: targetStr, proxy: proxyUrl, source, ok: true, isDirect: false, ms: elapsed });
-            connected = true;
-            break;
-          } catch (err) {
-            const elapsed = Date.now() - connStartedAt;
-            addConnEvent({ connId, ts: Date.now(), type: 'proxy_fail', proxy: proxyUrl!, error: (err as Error).message, ms: elapsed });
-            pool.markDead(proxyUrl!);
-            proxyUrl = pool.next();
-          }
-        }
-
-        if (!connected) {
-          // Nenhum proxy funcionou — fallback direto
-          addConnEvent({ connId, ts: Date.now(), type: 'direct', target: targetStr });
-          const direct = new net.Socket();
-          try {
-            await connectSocket(direct, targetHost, targetPort);
-            sendReply(clientSock, SOCKS5_REP_SUCCESS);
-            forwardSockets(clientSock, direct);
-            const elapsed = Date.now() - connStartedAt;
-            addConnEvent({ connId, ts: Date.now(), type: 'direct_ok', ms: elapsed });
-            dashboard.push({ connId, target: targetStr, proxy: null, ok: true, isDirect: true, ms: elapsed });
-          } catch {
-            sendReply(clientSock, SOCKS5_REP_GENERAL);
-            clientSock.destroy();
-            const elapsed = Date.now() - connStartedAt;
-            addConnEvent({ connId, ts: Date.now(), type: 'direct_fail', ms: elapsed });
-            dashboard.push({ connId, target: targetStr, proxy: null, ok: false, isDirect: true, ms: elapsed, error: 'failed' });
-          }
-        }
+        // Auth OK: VER(0x01) STATUS(0x00=success)
+        clientSock.write(Buffer.from([0x01, 0x00]));
+        handleConnectRequest(clientSock, connId, connStartedAt, pool);
       });
     });
 
@@ -736,10 +732,13 @@ export function startServer(pool: ProxyPool, port = 1080): net.Server {
   server.listen(port, () => {
     const stats = pool.getStats();
     dashboard.setStats(stats.alive, stats.total);
+    const creds = getAuthCredentials();
+    const isDefault = creds.user === DEFAULT_AUTH_USER && creds.pass === DEFAULT_AUTH_PASS;
+    const authInfo = ` · 🔒 auth ${creds.user}${isDefault ? ' (default)' : ''}`;
     if (dashboard.enabled) {
-      dashboard.event(`🔁 SOCKS5 :${port} · 🔗 ${stats.alive}/${stats.total}`);
+      dashboard.event(`🔁 SOCKS5 :${port}${authInfo} · 🔗 ${stats.alive}/${stats.total}`);
     } else {
-      console.log(`\n🔁 SOCKS5 server ouvindo em :${port}`);
+      console.log(`\n🔁 SOCKS5 server ouvindo em :${port}${authInfo}`);
       console.log(`📊 Pool: ${stats.alive} proxies vivas, ${stats.total} no total`);
     }
   });
@@ -750,6 +749,91 @@ export function startServer(pool: ProxyPool, port = 1080): net.Server {
   });
 
   return server;
+}
+
+// ── CONNECT request handler — extrai pós-auth/no-auth ──
+// Lê request SOCKS5, escolhe proxy do pool, faz fallback direto se necessário.
+async function handleConnectRequest(
+  clientSock: net.Socket,
+  connId: number,
+  connStartedAt: number,
+  pool: ProxyPool,
+): Promise<void> {
+  clientSock.once('data', async (request: Buffer) => {
+    if (request.length < 7) {
+      sendReply(clientSock, SOCKS5_REP_GENERAL);
+      return;
+    }
+
+    const cmd = request[1];
+    if (cmd !== SOCKS5_CMD_CONNECT) {
+      sendReply(clientSock, SOCKS5_REP_GENERAL);
+      return;
+    }
+
+    const targetHost = readTargetHost(request);
+    const targetPort = request.readUInt16BE(request.length - 2);
+
+    if (!targetHost) {
+      sendReply(clientSock, SOCKS5_REP_GENERAL);
+      return;
+    }
+
+    const targetStr = `${targetHost}:${targetPort}`;
+    addConnEvent({ connId, ts: Date.now(), type: 'target', target: targetStr });
+
+    const MAX_PROXY_RETRIES = 3;
+    let proxyUrl = pool.next();
+    let retries = 0;
+    const tried = new Set<string>();
+    let connected = false;
+
+    while (proxyUrl && retries < MAX_PROXY_RETRIES) {
+      if (tried.has(proxyUrl)) break; // já tentou todos
+      tried.add(proxyUrl);
+      retries++;
+
+      addConnEvent({ connId, ts: Date.now(), type: 'proxy_try', proxy: proxyUrl });
+
+      try {
+        const upstream = await proxyConnect(proxyUrl, targetHost, targetPort, 10_000);
+        sendReply(clientSock, SOCKS5_REP_SUCCESS);
+        forwardSockets(clientSock, upstream);
+        pool.resetFailures(proxyUrl);
+        const elapsed = Date.now() - connStartedAt;
+        addConnEvent({ connId, ts: Date.now(), type: 'proxy_ok', proxy: proxyUrl, ms: elapsed });
+        const source = pool.getEntry(proxyUrl)?.source;
+        dashboard.push({ connId, target: targetStr, proxy: proxyUrl, source, ok: true, isDirect: false, ms: elapsed });
+        connected = true;
+        break;
+      } catch (err) {
+        const elapsed = Date.now() - connStartedAt;
+        addConnEvent({ connId, ts: Date.now(), type: 'proxy_fail', proxy: proxyUrl!, error: (err as Error).message, ms: elapsed });
+        pool.markDead(proxyUrl!);
+        proxyUrl = pool.next();
+      }
+    }
+
+    if (!connected) {
+      // Nenhum proxy funcionou — fallback direto
+      addConnEvent({ connId, ts: Date.now(), type: 'direct', target: targetStr });
+      const direct = new net.Socket();
+      try {
+        await connectSocket(direct, targetHost, targetPort);
+        sendReply(clientSock, SOCKS5_REP_SUCCESS);
+        forwardSockets(clientSock, direct);
+        const elapsed = Date.now() - connStartedAt;
+        addConnEvent({ connId, ts: Date.now(), type: 'direct_ok', ms: elapsed });
+        dashboard.push({ connId, target: targetStr, proxy: null, ok: true, isDirect: true, ms: elapsed });
+      } catch {
+        sendReply(clientSock, SOCKS5_REP_GENERAL);
+        clientSock.destroy();
+        const elapsed = Date.now() - connStartedAt;
+        addConnEvent({ connId, ts: Date.now(), type: 'direct_fail', ms: elapsed });
+        dashboard.push({ connId, target: targetStr, proxy: null, ok: false, isDirect: true, ms: elapsed, error: 'failed' });
+      }
+    }
+  });
 }
 
 async function proxyConnect(proxyUrl: string, targetHost: string, targetPort: number, timeout = 10_000): Promise<net.Socket> {

@@ -1,6 +1,6 @@
 {
   "version": "1.0.0",
-  "lastScanned": 1782291129949,
+  "lastScanned": 1782858197969,
   "projectRoot": "/root/proxyChecker",
   "techStack": {
     "languages": [
@@ -26,8 +26,8 @@
     "runtime": null
   },
   "build": {
-    "buildCommand": "pnpm build",
-    "testCommand": "pnpm test 2>&1 | tail -10",
+    "buildCommand": "pnpm build 2>&1",
+    "testCommand": "pnpm test 2>&1",
     "lintCommand": null,
     "devCommand": "pnpm start",
     "scripts": {
@@ -57,7 +57,7 @@
       "path": "dist",
       "purpose": "Distribution/build output",
       "fileCount": 1,
-      "lastAccessed": 1782291129910,
+      "lastAccessed": 1782858197946,
       "keyFiles": [
         "proxy-unified.js"
       ]
@@ -66,7 +66,7 @@
       "path": "openspec",
       "purpose": null,
       "fileCount": 1,
-      "lastAccessed": 1782291129915,
+      "lastAccessed": 1782858197948,
       "keyFiles": [
         "config.yaml"
       ]
@@ -75,8 +75,8 @@
   "hotPaths": [
     {
       "path": "proxy-unified.ts",
-      "accessCount": 14,
-      "lastAccessed": 1782292692343,
+      "accessCount": 24,
+      "lastAccessed": 1782858570558,
       "type": "file"
     },
     {
@@ -89,6 +89,12 @@
       "path": "proxy-config.ts",
       "accessCount": 2,
       "lastAccessed": 1782291993483,
+      "type": "file"
+    },
+    {
+      "path": "CLAUDE.md",
+      "accessCount": 2,
+      "lastAccessed": 1782858571314,
       "type": "file"
     },
     {
